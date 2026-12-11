@@ -111,12 +111,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TimerHost {
       preview: { [weak self] kind, config in
         guard let self else { return }
         self.cards.show(kind, config: config, options: self.options)
-      })
+      },
+      reset: { [weak self] in self?.resetSettings() })
     settingsWindow = controller
     controller.show()
   }
 
-  /// One timer, aimed at the earliest moment anything changes: the readout, a reminder, the end of a
+  /// Clears every saved setting, applies the defaults at once, and reopens Settings showing them.
+  private func resetSettings() {
+    SettingsReset.clear()
+    options = OptionsStore.load()
+    reminderConfigs = ReminderStore.loadAll()
+    cards.dismissAll()
+    applyOptions()
+    send(.updateSettings(options.applied(to: SettingsStore.load())))
+    settingsWindow?.close()
+    settingsWindow = nil
+    openSettings()
+  }
+
+    /// One timer, aimed at the earliest moment anything changes: the readout, a reminder, the end of a
   /// timed pause or cooldown, a break time of day, or the edge of working hours. A paused timer with
   /// none of those has no timer at all.
   private func reschedule() {

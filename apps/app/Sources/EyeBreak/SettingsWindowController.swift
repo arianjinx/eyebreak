@@ -52,6 +52,7 @@ final class SettingsWindowController: NSObject, NSTabViewDelegate {
   private let sections: [ReminderSection]
   let panes: [OptionsPane]
   private let apply: (Settings) -> Void
+  private let reset: () -> Void
   private let tabs = NSTabView()
   private var tabHeight = NSLayoutConstraint()
   /// How much larger the tab view's constrained size is than the page it shows, measured once it is laid out.
@@ -60,9 +61,11 @@ final class SettingsWindowController: NSObject, NSTabViewDelegate {
   init(
     settings: Settings, reminders: [ReminderKind: ReminderConfig], host: TimerHost, apply: @escaping (Settings) -> Void,
     applyReminder: @escaping (ReminderKind, ReminderConfig) -> Void,
-    preview: @escaping (ReminderKind, ReminderConfig) -> Void
+    preview: @escaping (ReminderKind, ReminderConfig) -> Void,
+    reset: @escaping () -> Void
   ) {
     self.apply = apply
+    self.reset = reset
     panes = [OptionTabs.breaks, OptionTabs.alerts, OptionTabs.pausing, OptionTabs.control].map { OptionsPane(rows: $0, host: host) }
     sections = ReminderKind.allCases.map { kind in
       ReminderSection(
@@ -114,8 +117,8 @@ final class SettingsWindowController: NSObject, NSTabViewDelegate {
       item.view = holder
       tabs.addTabViewItem(item)
     }
-    let credit = Signature.shared.creditButton()
-    let content = NSStackView(views: [tabs, credit])
+    let resetButton = NSButton(title: "Reset to Defaults…", target: self, action: #selector(confirmReset))
+    let content = NSStackView(views: [tabs, resetButton, Signature.shared.creditButton()])
     content.orientation = .vertical
     content.alignment = .leading
     content.spacing = 12
@@ -143,6 +146,20 @@ final class SettingsWindowController: NSObject, NSTabViewDelegate {
     var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: content.fittingSize))
     frame.origin = NSPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
     window.setFrame(frame, display: true, animate: animate)
+  }
+
+  func close() { window.close() }
+
+  @objc private func confirmReset() {
+    let alert = NSAlert()
+    alert.messageText = "Reset all EyeBreak settings?"
+    alert.informativeText = "Every setting goes back to its default. Your menu bar spot and Start at Login stay as they are."
+    alert.addButton(withTitle: "Reset")
+    alert.addButton(withTitle: "Cancel")
+    alert.buttons[0].hasDestructiveAction = true
+    alert.beginSheetModal(for: window) { [weak self] response in
+      if response == .alertFirstButtonReturn { self?.reset() }
+    }
   }
 
   func show() {

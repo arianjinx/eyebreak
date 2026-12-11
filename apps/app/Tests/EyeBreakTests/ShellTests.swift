@@ -98,6 +98,28 @@ let sourceRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().del
 
 @MainActor
 @Suite struct OptionsStorage {
+  @Test func resetRestoresEveryDefaultAndKeepsTheMenuBarSpotAndLoginFlag() throws {
+    let name = "eyebreak-test-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    var options = Options()
+    options.pauseForMeetings = true
+    options.warningSeconds = 15
+    OptionsStore.save(options, to: defaults)
+    SettingsStore.save(Settings(focusSeconds: 600, shortBreakSeconds: 30, longBreakSeconds: 600, sessionsPerLongBreak: 5), to: defaults)
+    ReminderStore.save(ReminderConfig(enabled: false, everySeconds: 60, size: .large, position: .topLeft, sound: .tink), for: .blink, to: defaults)
+    defaults.set(320.0, forKey: "NSStatusItem Preferred Position eyebreak")
+    defaults.set(true, forKey: "loginItemConfigured")
+
+    SettingsReset.clear(defaults, domain: name)
+
+    #expect(OptionsStore.load(defaults) == Options())
+    #expect(SettingsStore.load(defaults) == .standard)
+    #expect(ReminderStore.load(.blink, from: defaults) == ReminderKind.blink.defaults)
+    #expect(defaults.double(forKey: "NSStatusItem Preferred Position eyebreak") == 320)
+    #expect(defaults.bool(forKey: "loginItemConfigured"))
+  }
+
   @Test func everyFieldRoundTrips() {
     let defaults = suite()
     var options = Options()

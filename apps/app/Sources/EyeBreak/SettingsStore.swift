@@ -30,3 +30,16 @@ enum SettingsStore {
     return value > 0 ? value : fallback
   }
 }
+
+/// Clears every setting the app saved in its own defaults, so each one falls back to its default.
+/// The menu bar spot stays, and so does the login item's first-run flag: without it the next launch would
+/// add EyeBreak to Login Items again, even for someone who turned that off.
+enum SettingsReset {
+  static func isKept(_ key: String) -> Bool { key.hasPrefix("NSStatusItem ") || key == "loginItemConfigured" }
+
+  static func clear(_ defaults: UserDefaults = .standard, domain: String = Bundle.main.bundleIdentifier ?? ProcessInfo.processInfo.processName) {
+    for key in (defaults.persistentDomain(forName: domain) ?? [:]).keys where !isKept(key) {
+      defaults.removeObject(forKey: key)
+    }
+  }
+}

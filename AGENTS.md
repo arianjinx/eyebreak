@@ -7,6 +7,7 @@ A macOS menubar app for the 20-20-20 rule. After each focus session it covers ev
 - Settings live in UserDefaults as seconds: `focusSeconds`, `breakSeconds`, `longBreakSeconds`, `sessionsPerLongBreak`. Launch arguments override them, such as `-focusSeconds 5 -breakSeconds 5`.
 - Reminder settings, per kind (`blink`, `posture`): `<kind>Enabled`, `<kind>Seconds`, `<kind>Size`, `<kind>Position`, `<kind>Sound`. Launch arguments work too, such as `-blinkEnabled NO -postureSeconds 6`. Sounds are only Pop, Tink and Morse.
 - The packaged app adds itself to Login Items on its first run.
+- `Sources/EyeBreak/Signature.swift` is the maker's standard, the same in each of his menubar apps. It sets the bundle id family `me.arianpradana.<app>`, the login item, the end of the menu (Settings… when the app has one, Start at Login, About, Quit), the About panel and the credit line "Made by arianjinx · arianpradana.me". Change it only as part of changing that standard.
 
 ## Commands
 

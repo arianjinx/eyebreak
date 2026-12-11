@@ -20,7 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TimerHost {
   private var settingsWindow: SettingsWindowController?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
-    LoginItem.registerOnFirstRun()
+    Signature.shared.enableLoginOnFirstRun()
     observeLockAndSleep()
     statusMenu.update(timer: timer)
     reschedule()

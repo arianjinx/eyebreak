@@ -83,7 +83,7 @@ final class SettingsWindowController: NSObject {
     reminderRow.orientation = .horizontal
     reminderRow.alignment = .top
     reminderRow.spacing = 32
-    let content = NSStackView(views: [grid, NSBox.separator(), reminderRow])
+    let content = NSStackView(views: [grid, NSBox.separator(), reminderRow, Signature.shared.creditButton()])
     content.orientation = .vertical
     content.alignment = .leading
     content.spacing = 16

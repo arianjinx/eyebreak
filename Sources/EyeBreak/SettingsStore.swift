@@ -1,6 +1,5 @@
 import Foundation
 import EyeBreakCore
-import ServiceManagement
 
 /// Settings in UserDefaults, as seconds. Launch arguments such as `-focusSeconds 5` win through the argument domain.
 enum SettingsStore {
@@ -29,20 +28,5 @@ enum SettingsStore {
   private static func positive(_ defaults: UserDefaults, _ key: String, _ fallback: Int) -> Int {
     let value = defaults.integer(forKey: key)
     return value > 0 ? value : fallback
-  }
-}
-
-enum LoginItem {
-  private static let doneKey = "loginItemConfigured"
-
-  /// Adds the packaged app to Login Items once. Runs from `swift run` do nothing.
-  static func registerOnFirstRun(_ defaults: UserDefaults = .standard) {
-    guard Bundle.main.bundleIdentifier == "app.eyebreak", !defaults.bool(forKey: doneKey) else { return }
-    do {
-      try SMAppService.mainApp.register()
-      defaults.set(true, forKey: doneKey)
-    } catch {
-      FileHandle.standardError.write(Data("eyebreak: login item: \(error)\n".utf8))
-    }
   }
 }

@@ -30,6 +30,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
   }
 
   func menuWillOpen(_ menu: NSMenu) {
+    Signature.shared.refresh()
     refreshItems()
     let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
       MainActor.assumeIsolated { self?.refreshItems() }
@@ -63,13 +64,13 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     startNow.action = #selector(startBreak)
     pause.action = #selector(togglePause)
     let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
-    let quit = NSMenuItem(title: "Quit EyeBreak", action: #selector(quit), keyEquivalent: "q")
-    let entries: [NSMenuItem] =
-      [countdown, startNow] + postpones + [pause, .separator(), focusTime, upcoming, .separator(), settings, quit]
+    settings.target = self
+    let entries: [NSMenuItem] = [countdown, startNow] + postpones + [pause, .separator(), focusTime, upcoming]
     for entry in entries {
       if entry.action != nil { entry.target = self }
       menu.addItem(entry)
     }
+    Signature.shared.menuFooter(settings: settings).forEach(menu.addItem)
   }
 
   private func refreshItems(at now: Date = .now) {
@@ -102,5 +103,4 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
   }
   @objc private func openSettings() { host.openSettings() }
-  @objc private func quit() { NSApp.terminate(nil) }
 }

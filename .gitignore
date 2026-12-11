@@ -1,0 +1,8 @@
+.ref/
+.build/
+dist/
+/todo.md
+/.audit/
+/decisions.tsv
+.swiftpm/
+.DS_Store

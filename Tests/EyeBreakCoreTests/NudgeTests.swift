@@ -35,6 +35,14 @@ func shape(_ nudges: [Nudge]) -> [String] {
     #expect(shape(plan) == ["p150", "b300", "p450", "b600", "p750", "b900"])
   }
 
+  @Test(arguments: [10, 30, 45, 60], [1, 2, 3, 6])
+  func shortIntervalsNeverPutTwoCardsOnScreenAtOnce(focus: Int, every: Int) {
+    let reminders = [Reminder(kind: .blink, everySeconds: every), Reminder(kind: .posture, everySeconds: every * 2)]
+    let offsets = [0] + NudgePlan.plan(focus: TimeInterval(focus), reminders: reminders).map(\.offset) + [TimeInterval(focus)]
+    let gaps = zip(offsets, offsets.dropFirst()).map { $1 - $0 }
+    #expect(gaps.allSatisfy { $0 >= NudgePlan.cardSeconds }, "focus \(focus) every \(every): \(offsets)")
+  }
+
   @Test func noRemindersNoPlan() {
     #expect(NudgePlan.plan(focus: 1200, reminders: []).isEmpty)
   }

@@ -27,14 +27,17 @@ public struct Nudge: Equatable, Sendable {
 /// Each reminder spreads evenly over the session, with the break as its last slot, so it never shows
 /// right before or right after a break. A reminder never shows less often than asked. When two reminders
 /// would land within `clashGap` of each other, the rarer one moves to the middle of the nearest gap.
+/// A reminder with no room left, at intervals too short for its card, is dropped.
 public enum NudgePlan {
   public static let clashGap: TimeInterval = 30
+  /// The longest a reminder card stays on screen. No two reminders ever come closer than this.
+  public static let cardSeconds: TimeInterval = 5
 
   public static func plan(focus: TimeInterval, reminders: [Reminder]) -> [Nudge] {
     guard focus > 0 else { return [] }
     let ordered = reminders.sorted { ($0.everySeconds, $0.kind.rawValue) < ($1.everySeconds, $1.kind.rawValue) }
     guard let densest = ordered.first else { return [] }
-    let gap = min(clashGap, spacing(focus: focus, every: densest.everySeconds) / 2)
+    let gap = max(cardSeconds, min(clashGap, spacing(focus: focus, every: densest.everySeconds) / 2))
     var taken: [TimeInterval] = [0, focus]
     var nudges: [Nudge] = []
     for reminder in ordered {

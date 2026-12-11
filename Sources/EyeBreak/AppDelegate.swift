@@ -14,8 +14,8 @@ protocol TimerHost: AnyObject {
 
 /// Owns the one `BreakTimer`, feeds it every input, and redraws from its phase after each event.
 final class AppDelegate: NSObject, NSApplicationDelegate, TimerHost {
-  private(set) var options = OptionsStore.load()
-  private(set) lazy var timer = BreakTimer(settings: options.applied(to: SettingsStore.load()), now: .now)
+  private(set) var options: Options
+  private(set) var timer: BreakTimer
   private var clock: Timer?
   private lazy var statusMenu = StatusMenu(host: self)
   private lazy var overlay = OverlayController(host: self)
@@ -27,6 +27,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TimerHost {
   private var settingsWindow: SettingsWindowController?
   private var awaySince: Date?
   private var workedOnBreak = false
+
+  override init() {
+    let options = OptionsStore.load()
+    self.options = options
+    timer = BreakTimer(settings: options.applied(to: SettingsStore.load()), now: .now)
+    super.init()
+  }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     Signature.shared.enableLoginOnFirstRun()
@@ -45,9 +52,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TimerHost {
   func send(_ event: Event) {
     let now = Date.now
     let before = timer
-    if event == .tick, Self.awayCoversBreak(timer, idle: Effects.idleSeconds(), at: now) {
-      timer.handle(.returned(awaySeconds: Effects.idleSeconds()), at: now)
-    }
     timer.handle(event, at: now)
     for transition in Transition.between(before, timer) { Effects.run(transition, options: options) }
     if case .onBreak = before.phase {} else { workedOnBreak = false }
@@ -62,12 +66,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TimerHost {
     if case .onBreak = timer.phase { cards.dismissAll() }
     for kind in due { cards.show(kind, config: reminderConfigs[kind] ?? kind.defaults, options: options) }
     reschedule()
-  }
-
-  /// A break comes due while the person has already been away from the Mac at least its length.
-  static func awayCoversBreak(_ timer: BreakTimer, idle: TimeInterval, at now: Date) -> Bool {
-    guard timer.settings.rules.awayCountsAsBreak, case .focus(let due, _, _) = timer.phase, now >= due else { return false }
-    return idle >= TimeInterval(timer.settings.seconds(of: timer.upcomingBreak))
   }
 
   func run(_ command: Command) {

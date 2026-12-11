@@ -202,13 +202,6 @@ let sourceRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().del
     #expect(Transition.between(paused, timer) == [])
   }
 
-  @Test func timeAwayCountsOnlyWhenTheBreakIsDueAndAwayIsLongEnough() {
-    let timer = BreakTimer(now: shellStart)
-    #expect(!AppDelegate.awayCoversBreak(timer, idle: 600, at: shellAt(1199)))
-    #expect(!AppDelegate.awayCoversBreak(timer, idle: 19, at: shellAt(1200)))
-    #expect(AppDelegate.awayCoversBreak(timer, idle: 20, at: shellAt(1200)))
-  }
-
   @Test func calendarSpansKnowWhenTheyChange() {
     let spans = CalendarBusy.spans(from: [(shellAt(300), shellAt(600)), (shellAt(100), shellAt(200)), (shellAt(50), shellAt(50))])
     #expect(!CalendarBusy.isBusy(spans, at: shellAt(99)))

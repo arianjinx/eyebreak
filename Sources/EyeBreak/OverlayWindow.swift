@@ -20,6 +20,7 @@ final class OverlayWindow: NSWindow {
     super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
     title = "EyeBreak break"
     isReleasedWhenClosed = false
+    animationBehavior = .none
     level = .screenSaver
     collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
     appearance = NSAppearance(named: .darkAqua)

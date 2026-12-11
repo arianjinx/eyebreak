@@ -12,6 +12,8 @@ final class ReminderSection: NSObject {
   private let onPreview: (ReminderConfig) -> Void
 
   private let enabled = NSSwitch()
+  /// The labelled rows, so Settings can line their labels up with every other pane.
+  let grid = NSGridView()
   private let every = NSPopUpButton()
   private let size = NSPopUpButton()
   private let sound = NSPopUpButton()
@@ -39,15 +41,16 @@ final class ReminderSection: NSObject {
 
   private func build() {
     let title = NSTextField(labelWithString: heading.title)
-    title.font = .boldSystemFont(ofSize: 13)
+    title.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
     let detail = NSTextField(labelWithString: heading.detail)
     detail.textColor = .secondaryLabelColor
-    detail.font = .systemFont(ofSize: 11)
+    detail.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
     let preview = NSButton(title: "Preview", target: self, action: #selector(previewed))
     preview.bezelStyle = .push
 
     enabled.target = self
     enabled.action = #selector(changed)
+    enabled.controlSize = .small
     enabled.setAccessibilityLabel("\(heading.title) enabled")
     fill(every, minuteTitles())
     fill(size, ReminderSize.allCases.map(\.title))
@@ -60,25 +63,27 @@ final class ReminderSection: NSObject {
     size.setAccessibilityLabel("\(heading.title) size")
     sound.setAccessibilityLabel("\(heading.title) sound")
 
-    let rows = NSGridView(views: [
-      [label("Enabled:"), enabled],
-      [label("Show every:"), every],
-      [label("Size:"), size],
-      [label("Position:"), positionGrid()],
-      [label("Sound:"), sound],
-      [NSGridCell.emptyContentView, preview],
-    ])
-    rows.rowSpacing = 8
-    rows.columnSpacing = 8
-    rows.column(at: 0).xPlacement = .trailing
-    rows.rowAlignment = .firstBaseline
-    rows.row(at: 3).yPlacement = .top
+    grid.addRow(with: [label("Show every:"), every])
+    grid.addRow(with: [label("Size:"), size])
+    grid.addRow(with: [label("Position:"), positionGrid()])
+    grid.addRow(with: [label("Sound:"), sound])
+    grid.addRow(with: [NSGridCell.emptyContentView, preview])
+    grid.rowSpacing = 8
+    grid.columnSpacing = 8
+    grid.column(at: 0).xPlacement = .trailing
+    grid.rowAlignment = .firstBaseline
+    grid.row(at: 2).yPlacement = .top
 
+    let spacer = NSView()
+    spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+    let header = NSStackView(views: [title, spacer, enabled])
+    header.alignment = .centerY
     view.orientation = .vertical
     view.alignment = .leading
-    view.spacing = 6
-    view.setViews([title, detail, rows], in: .top)
+    view.spacing = 4
+    view.setViews([header, detail, grid], in: .top)
     view.setCustomSpacing(12, after: detail)
+    header.widthAnchor.constraint(equalTo: view.widthAnchor).isActive = true
   }
 
   private func minuteTitles() -> [String] { Self.minuteChoices.map { $0 == 1 ? "1 minute" : "\($0) minutes" } }
@@ -94,22 +99,35 @@ final class ReminderSection: NSObject {
     NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
   }
 
+  /// Nine screen-shaped cells inside a frame that reads as a display.
   private func positionGrid() -> NSView {
     let cells = GridCell.allCases.map { cell -> NSButton in
       let button = NSButton(title: "", image: NSImage(), target: self, action: #selector(cellChosen(_:)))
       button.isBordered = false
+      button.setButtonType(.momentaryChange)
       button.imagePosition = .imageOnly
+      button.imageScaling = .scaleProportionallyUpOrDown
       button.setAccessibilityLabel(cell.title)
       button.setAccessibilityRole(.radioButton)
       button.toolTip = cell.title
       button.identifier = NSUserInterfaceItemIdentifier(cell.rawValue)
+      button.widthAnchor.constraint(equalToConstant: 24).isActive = true
+      button.heightAnchor.constraint(equalToConstant: 16).isActive = true
       cellButtons[cell] = button
       return button
     }
     let grid = NSGridView(views: stride(from: 0, to: 9, by: 3).map { Array(cells[$0..<$0 + 3]) })
-    grid.rowSpacing = 2
-    grid.columnSpacing = 2
-    return grid
+    grid.rowSpacing = 3
+    grid.columnSpacing = 3
+    let frame = NSBox()
+    frame.boxType = .custom
+    frame.borderColor = .separatorColor
+    frame.borderWidth = 1
+    frame.cornerRadius = 5
+    frame.titlePosition = .noTitle
+    frame.contentViewMargins = NSSize(width: 4, height: 4)
+    frame.contentView = grid
+    return frame
   }
 
   /// Puts the config on the controls.
@@ -126,7 +144,8 @@ final class ReminderSection: NSObject {
     sound.selectItem(at: ReminderSound.allCases.firstIndex(of: config.sound) ?? 0)
     for (cell, button) in cellButtons {
       let chosen = cell == config.position
-      button.image = symbol(chosen ? "circle.inset.filled" : "circle")
+      button.image = symbol(chosen ? "rectangle.fill" : "rectangle")
+      button.contentTintColor = chosen ? .controlAccentColor : .tertiaryLabelColor
       button.setAccessibilityValue(chosen ? 1 : 0)
     }
     for control in controls { control.isEnabled = config.enabled }

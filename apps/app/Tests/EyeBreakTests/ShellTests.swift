@@ -175,16 +175,30 @@ let sourceRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().del
 
   @Test func breakTimesParseAndBadOnesDrop() throws {
     let host = FakeHost()
-    let pane = OptionsPane(rows: OptionTabs.breaks, host: host)
+    let pane = OptionsPane(rows: OptionTabs.general, host: host)
     let field = try #require(pane.control(titled: "Also break at") as? NSTextField)
     field.stringValue = "9:05, 15:00, 25:00, noon"
     pane.changed(field)
     #expect(host.updates.last?.breakTimes == [545, 900])
   }
 
+  @Test func aDependentRowFollowsItsCheckboxAndDaysSaveFromThePicker() throws {
+    let host = FakeHost()
+    let pane = OptionsPane(rows: OptionTabs.pausing, host: host)
+    let except = try #require(pane.control(titled: "Except") as? NSTokenField)
+    #expect(!except.isEnabled)
+    try #require(pane.control(titled: "During calls (while a microphone is in use)") as? NSButton).performClick(nil)
+    #expect(except.isEnabled)
+    let days = try #require(pane.control(titled: "Days") as? NSSegmentedControl)
+    let sunday = (0..<7).first { (Calendar.current.firstWeekday - 1 + $0) % 7 + 1 == 1 }!
+    days.setSelected(true, forSegment: sunday)
+    pane.changed(days)
+    #expect(host.updates.last?.workDays == [1, 2, 3, 4, 5, 6])
+  }
+
   @Test func everyRowOfEveryTabHasAControl() {
     let host = FakeHost()
-    for rows in [OptionTabs.breaks, OptionTabs.alerts, OptionTabs.pausing, OptionTabs.control] {
+    for rows in [OptionTabs.general, OptionTabs.breaks, OptionTabs.reminders, OptionTabs.notifications, OptionTabs.pausing] {
       let pane = OptionsPane(rows: rows, host: host)
       for row in rows { #expect(pane.control(titled: row.title) != nil) }
     }

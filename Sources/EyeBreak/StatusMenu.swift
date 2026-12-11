@@ -4,7 +4,7 @@ import EyeBreakCore
 /// The menubar item and its menu. Everything shown comes from the timer it is handed.
 final class StatusMenu: NSObject, NSMenuDelegate {
   private unowned let host: TimerHost
-  private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+  private let item = Signature.shared.statusItem(length: NSStatusItem.variableLength)
   private let menu = NSMenu()
   private let countdown = NSMenuItem()
   private let startNow = NSMenuItem()

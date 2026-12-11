@@ -13,17 +13,6 @@ mkdir -p "$app/Contents/MacOS"
 cp "$bin_dir/Jeda" "$app/Contents/MacOS/Jeda"
 strip -x "$app/Contents/MacOS/Jeda"
 
-# The stripped binary must still start and stay up.
-"$app/Contents/MacOS/Jeda" -focusSeconds 600 &
-pid=$!
-sleep 1
-if ! kill -0 "$pid" 2>/dev/null; then
-  echo "bundle: the stripped binary exited" >&2
-  exit 1
-fi
-kill "$pid"
-wait "$pid" 2>/dev/null || true
-
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

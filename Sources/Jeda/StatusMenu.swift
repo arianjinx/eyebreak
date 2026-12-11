@@ -8,7 +8,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
   private let menu = NSMenu()
   private let countdown = NSMenuItem()
   private let startNow = NSMenuItem()
-  private let postpones = [60, 300, 900].map { NSMenuItem(title: "Postpone +\($0 / 60)m", action: #selector(postpone(_:)), keyEquivalent: "") }
+  private let postpones = [60, 300, 900].map { seconds in
+    let entry = NSMenuItem(title: "Postpone +\(seconds / 60)m", action: #selector(postpone(_:)), keyEquivalent: "")
+    entry.tag = seconds
+    return entry
+  }
   private let pause = NSMenuItem()
   private let focusTime = NSMenuItem()
   private let upcoming = NSMenuItem()
@@ -57,7 +61,6 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     upcoming.isEnabled = false
     startNow.title = "Start break now"
     startNow.action = #selector(startBreak)
-    for (entry, seconds) in zip(postpones, [60, 300, 900]) { entry.tag = seconds }
     pause.action = #selector(togglePause)
     let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
     let quit = NSMenuItem(title: "Quit Jeda", action: #selector(quit), keyEquivalent: "q")

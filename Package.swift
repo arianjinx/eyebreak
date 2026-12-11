@@ -12,5 +12,6 @@ let package = Package(
       swiftSettings: [.defaultIsolation(MainActor.self)]
     ),
     .testTarget(name: "JedaCoreTests", dependencies: ["JedaCore"]),
+    .testTarget(name: "JedaTests", dependencies: ["Jeda", "JedaCore"]),
   ]
 )

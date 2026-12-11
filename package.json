@@ -5,10 +5,13 @@
   "private": true,
   "type": "module",
   "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || true",
-    "start": "swift run EyeBreak",
-    "test": "swift test",
+    "start": "bun run --cwd apps/app start",
+    "test": "bun --filter '*' test",
     "check": "scripts/verify.sh",
     "bundle": "scripts/bundle.sh",
     "install:app": "scripts/bundle.sh --install",

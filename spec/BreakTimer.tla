@@ -1,5 +1,5 @@
 ---------------------------- MODULE BreakTimer ----------------------------
-(* A model of BreakTimer.handle(_:at:) in Sources/EyeBreakCore/BreakTimer.swift.  *)
+(* A model of BreakTimer.handle(_:at:) in apps/app/Sources/EyeBreakCore/BreakTimer.swift.  *)
 (* One TLA+ step is one call of handle, or one unit of time passing (Advance).     *)
 (* The timer state is one record t, and Handle(t, e) mirrors handle(e) case by     *)
 (* case, so a reviewer can read them side by side.                                *)

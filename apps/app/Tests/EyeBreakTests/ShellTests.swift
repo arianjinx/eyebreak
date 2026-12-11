@@ -72,7 +72,7 @@ func suite() -> UserDefaults {
     let status = StatusMenu(host: FakeHost())
     #expect(status.item.autosaveName == Signature.appID)
     #expect(Signature.menuBarOrder.contains("eyebreak"))
-    let bundle = try? String(contentsOf: sourceRoot.appendingPathComponent("scripts/bundle.sh"), encoding: .utf8)
+    let bundle = try? String(contentsOf: sourceRoot.appendingPathComponent("../../scripts/bundle.sh"), encoding: .utf8)
     #expect(bundle?.contains("<string>me.arianpradana.eyebreak</string>") == true)
   }
 

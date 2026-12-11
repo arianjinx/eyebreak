@@ -45,7 +45,7 @@ Settings live in the app's defaults. A launch argument overrides one for that ru
 ## Development
 
 ```sh
-bun run test      # swift test
+bun run test      # swift test in apps/app
 bun run check     # the gate: tests, release build, secret and privacy checks
 bun run bundle    # builds dist/EyeBreak.app
 scripts/score     # the goal's rungs, see GOAL.md
@@ -55,4 +55,4 @@ The gate needs [gitleaks](https://github.com/gitleaks/gitleaks). `bun install` t
 
 [Feature gaps](docs/notes/research-2026-12-11-feature-gaps.md) lists features EyeBreak does not have yet.
 
-`Sources/EyeBreakCore` holds the timer as a pure state machine with its tests. `Sources/EyeBreak` is the AppKit shell: the menu, the overlay, the reminder cards and Settings.
+`apps/app/Sources/EyeBreakCore` holds the timer as a pure state machine with its tests. `apps/app/Sources/EyeBreak` is the AppKit shell: the menu, the overlay, the reminder cards and Settings.

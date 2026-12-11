@@ -5,16 +5,16 @@ cd "$(dirname "$0")/.."
 app=dist/EyeBreak.app
 version=$(bun -e 'console.log(require("./package.json").version ?? "0.1.0")' 2>/dev/null || echo 0.1.0)
 
-swift build -c release --arch arm64 --product EyeBreak
-bin_dir=$(swift build -c release --arch arm64 --show-bin-path)
+swift build --package-path apps/app -c release --arch arm64 --product EyeBreak
+bin_dir=$(swift build --package-path apps/app -c release --arch arm64 --show-bin-path)
 
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp assets/Assets.car "$app/Contents/Resources/Assets.car"
-cp assets/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+cp apps/app/assets/Assets.car "$app/Contents/Resources/Assets.car"
+cp apps/app/assets/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 cp "$bin_dir/EyeBreak" "$app/Contents/MacOS/EyeBreak"
 strip -x "$app/Contents/MacOS/EyeBreak"
-cp assets/EyeBreak.sdef "$app/Contents/Resources/EyeBreak.sdef"
+cp apps/app/assets/EyeBreak.sdef "$app/Contents/Resources/EyeBreak.sdef"
 
 # Shortcuts actions and the Focus filter: macOS finds them through Metadata.appintents, which
 # Xcode makes from the compiler's constant values. SwiftPM does not, so this does it by hand.
@@ -22,8 +22,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 sdk=$(xcrun --show-sdk-path)
 echo '["AppIntent","SetFocusFilterIntent"]' >"$work/protocols.json"
-intents="$PWD/Sources/EyeBreak/Intents.swift"
-xcrun swift-frontend -frontend -typecheck -primary-file "$intents" $(ls "$PWD"/Sources/EyeBreak/*.swift | grep -v "/Intents.swift$") \
+intents="$PWD/apps/app/Sources/EyeBreak/Intents.swift"
+xcrun swift-frontend -frontend -typecheck -primary-file "$intents" $(ls "$PWD"/apps/app/Sources/EyeBreak/*.swift | grep -v "/Intents.swift$") \
   -I "$bin_dir" -module-name EyeBreak -target arm64-apple-macos14 -sdk "$sdk" -swift-version 6 -default-isolation MainActor \
   -emit-const-values-path "$work/Intents.swiftconstvalues" -const-gather-protocols-file "$work/protocols.json"
 echo "$intents" >"$work/sources.list"

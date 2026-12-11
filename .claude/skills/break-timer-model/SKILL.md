@@ -1,6 +1,6 @@
 ---
 name: break-timer-model
-description: Model-check and property-test the EyeBreak break timer (BreakTimer phases, pause reasons, deadlines, cooldown, time away, skip and postpone rules) and the reminder plan. Use before and after any change to Sources/EyeBreakCore/BreakTimer.swift or Sources/EyeBreakCore/Nudges.swift, or when a pause, cooldown, skip, postpone or long-break bug is reported.
+description: Model-check and property-test the EyeBreak break timer (BreakTimer phases, pause reasons, deadlines, cooldown, time away, skip and postpone rules) and the reminder plan. Use before and after any change to apps/app/Sources/EyeBreakCore/BreakTimer.swift or apps/app/Sources/EyeBreakCore/Nudges.swift, or when a pause, cooldown, skip, postpone or long-break bug is reported.
 ---
 
 # Break timer model
@@ -8,13 +8,13 @@ description: Model-check and property-test the EyeBreak break timer (BreakTimer 
 `BreakTimer` decides when the screen is covered and when it is not. A wrong pause rule covers the screen in a meeting or never covers it again. Two checks guard it:
 
 - `spec/BreakTimer.tla`: a TLA+ model of `BreakTimer.handle(_:at:)`, checked by TLC over every order of events in small bounds.
-- `Tests/EyeBreakCoreTests/TimerPropertyTests.swift`: runs the real `BreakTimer` through 1,500 seeded random walks of 200 events each, and checks the same rules after every event. It also checks 3,000 random reminder plans from `NudgePlan.plan`.
+- `apps/app/Tests/EyeBreakCoreTests/TimerPropertyTests.swift`: runs the real `BreakTimer` through 1,500 seeded random walks of 200 events each, and checks the same rules after every event. It also checks 3,000 random reminder plans from `NudgePlan.plan`.
 
 ## Run
 
 ```sh
 scripts/fv                                  # TLC: safety, liveness, known finding. About 30 s on an M4.
-swift test --filter TimerProperties         # the property tests. About 1 s.
+swift test --package-path apps/app --filter TimerProperties         # the property tests. About 1 s.
 ```
 
 `scripts/fv` needs java 11 or newer and `tla2tools.jar` v1.7.4 at `$HOME/.cache/tlaplus/v1.7.4/tla2tools.jar`, or at the path in `TLA2TOOLS_JAR`. It prints `fv: green` or `fv: RED` with the shortest counterexample. Read every TLC result, passing or failing, with the pstack `/statechart` skill. It shows a violation as its shortest path in plain words, and draws the state chart of a passing model.
@@ -59,7 +59,7 @@ Sync commit: the last commit that changed this file, `git log -1 --format=%h -- 
 | `PauseReason.isAutomatic` | `Automatic` |
 | `NudgePlan.plan`, `NudgeClock` | property tests only |
 
-Run `git diff $(git log -1 --format=%h -- .claude/skills/break-timer-model/SKILL.md) -- Sources/EyeBreakCore/BreakTimer.swift Sources/EyeBreakCore/Nudges.swift`. Any change there means the model needs another look.
+Run `git diff $(git log -1 --format=%h -- .claude/skills/break-timer-model/SKILL.md) -- apps/app/Sources/EyeBreakCore/BreakTimer.swift apps/app/Sources/EyeBreakCore/Nudges.swift`. Any change there means the model needs another look.
 
 ## Bounds and what is left out
 
@@ -67,7 +67,7 @@ Run `git diff $(git log -1 --format=%h -- .claude/skills/break-timer-model/SKILL
 - The rules (`skip`, `awayCountsAsBreak`, `cooldownSeconds`, both postpone limits) are picked at start and stay fixed. `updateSettings` changes only `focusSeconds` and `sessionsPerLongBreak`. The property tests change everything, but `sessionsPerLongBreak` only goes up there because of the known finding.
 - Reasons are reduced by symmetry: `asleep` and `offHours` take exactly the branches of `locked`. The seven automatic reasons take the branches of `meeting` and `video`. `pause(.cooldown)` is never sent, because the app never sends it.
 - Ticks come on time in the model: remaining focus stops at 0. Late ticks, fractional seconds, day changes from the real calendar, and `warningSeconds` are covered only by the property tests.
-- The AppKit shell in `Sources/EyeBreak` is not covered: what it sends, and when it schedules ticks.
+- The AppKit shell in `apps/app/Sources/EyeBreak` is not covered: what it sends, and when it schedules ticks.
 - The liveness check assumes ticks and time keep coming (weak fairness on `Tick` and `Advance`), and that nothing else happens once the pause holds only timed reasons (`quiet`).
 
 ## When a check fails
@@ -79,4 +79,4 @@ Run `git diff $(git log -1 --format=%h -- .claude/skills/break-timer-model/SKILL
 
 ## Proving a check can still fail
 
-Copy `spec/` to a scratch directory, break one arm there, and run `FV_SPEC_DIR=<copy> scripts/fv`. For example, remove `!.dl[r] = NoDl` from `Drop`, and `DeadlinesAreReasons` fails on `pauseFor` then `resume(.user)`. For the Swift side, break `BreakTimer.swift` in a copy of the package and run `swift test --filter TimerProperties` there. Never break the real `Sources/`.
+Copy `spec/` to a scratch directory, break one arm there, and run `FV_SPEC_DIR=<copy> scripts/fv`. For example, remove `!.dl[r] = NoDl` from `Drop`, and `DeadlinesAreReasons` fails on `pauseFor` then `resume(.user)`. For the Swift side, break `BreakTimer.swift` in a copy of the package and run `swift test --package-path apps/app --filter TimerProperties` there. Never break the real `apps/app/Sources/`.

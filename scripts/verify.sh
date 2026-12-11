@@ -31,15 +31,15 @@ grep -q 'bash .agents/setup' .cursor/environment.json || fail ".cursor/environme
 grep -q '.agents/setup' .claude/settings.json || fail ".claude/settings.json must run .agents/setup on a remote session start"
 
 # Dependencies: none. A third-party package needs a dependency audit rung in scripts/score first.
-if grep -q '\.package(' Package.swift; then
-  fail "Package.swift adds a third-party package; add an audit rung to scripts/score before it lands"
+if grep -q '\.package(' apps/app/Package.swift; then
+  fail "apps/app/Package.swift adds a third-party package; add an audit rung to scripts/score before it lands"
 fi
 
 if [ "${VERIFY_SKIP_APP:-}" = 1 ]; then
   echo "verify: app not built (needs Mac)"
 else
-  swift test || fail "swift test failed"
-  swift build -c release --arch arm64 || fail "the arm64 release build failed"
+  swift test --package-path apps/app || fail "swift test --package-path apps/app failed"
+  swift build --package-path apps/app -c release --arch arm64 || fail "the arm64 release build failed"
   scripts/fv || fail "scripts/fv: the break timer model check failed"
 fi
 

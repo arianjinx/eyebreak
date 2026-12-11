@@ -2,16 +2,16 @@
 
 A macOS menubar app for the 20-20-20 rule. After each focus session it covers every screen for a short break. Every third break is a long one. One native Swift binary: AppKit, no SwiftUI, no runtime beside it.
 
-Kind: native Swift, a SwiftPM macOS menu-bar app, because it covers every screen with AppKit windows and follows lock and sleep. Early: there is no `LAUNCH.md`, and the app runs only on the owner's Mac.
+Kind: native Swift, a SwiftPM macOS menu-bar app in `apps/app` of a Bun workspace, because it covers every screen with AppKit windows and follows lock and sleep. Early: there is no `LAUNCH.md`, and the app runs only on the owner's Mac.
 
-- `Sources/EyeBreakCore`: the pure core. `BreakTimer` is a state machine (focus, break, paused) driven by `handle(_:at:)`. Time always comes in as an argument. `Readout` turns a timer into text and gives the next moment the title changes.
-- `Sources/EyeBreak`: the AppKit shell. It holds one `BreakTimer`, sends it every input (clock, menu, overlay, lock, sleep), and draws the result. It schedules the next tick at `Readout.nextRedraw`: once a minute while the title shows minutes, once a second only in the last minute and during a break, and never while paused.
+- `apps/app/Sources/EyeBreakCore`: the pure core. `BreakTimer` is a state machine (focus, break, paused) driven by `handle(_:at:)`. Time always comes in as an argument. `Readout` turns a timer into text and gives the next moment the title changes.
+- `apps/app/Sources/EyeBreak`: the AppKit shell. It holds one `BreakTimer`, sends it every input (clock, menu, overlay, lock, sleep), and draws the result. It schedules the next tick at `Readout.nextRedraw`: once a minute while the title shows minutes, once a second only in the last minute and during a break, and never while paused.
 - Settings live in UserDefaults as seconds: `focusSeconds`, `breakSeconds`, `longBreakSeconds`, `sessionsPerLongBreak`. Launch arguments override them, such as `-focusSeconds 5 -breakSeconds 5`.
 - Reminder settings, per kind (`blink`, `posture`): `<kind>Enabled`, `<kind>Seconds`, `<kind>Size`, `<kind>Position`, `<kind>Sound`. Launch arguments work too, such as `-blinkEnabled NO -postureSeconds 6`. Sounds are only Pop, Tink and Morse.
-- Every other setting is a field of `Options` in `Sources/EyeBreak/Options.swift`, one UserDefaults key each, listed in `OptionsStore.fields`. Launch arguments work the same way, such as `-pauseForMeetings YES -pauseApps com.example.a,com.example.b`.
+- Every other setting is a field of `Options` in `apps/app/Sources/EyeBreak/Options.swift`, one UserDefaults key each, listed in `OptionsStore.fields`. Launch arguments work the same way, such as `-pauseForMeetings YES -pauseApps com.example.a,com.example.b`.
 - AppleScript, Shortcuts actions, the Focus filter and global hotkeys all reach the app as a `Command` through `CommandBridge`. `bundle.sh` adds `EyeBreak.sdef` and writes `Metadata.appintents`.
 - The packaged app adds itself to Login Items on its first run.
-- `Sources/EyeBreak/Signature.swift` is the maker's standard, the same in each of his menubar apps. It sets the bundle id family `me.arianpradana.<app>`, the login item, the end of the menu (Settings… when the app has one, Start at Login, About, Quit), the About panel and the credit line "Made by arianjinx · arianpradana.me". Change it only as part of changing that standard.
+- `apps/app/Sources/EyeBreak/Signature.swift` is the maker's standard, the same in each of his menubar apps. It sets the bundle id family `me.arianpradana.<app>`, the login item, the end of the menu (Settings… when the app has one, Start at Login, About, Quit), the About panel and the credit line "Made by arianjinx · arianpradana.me". Change it only as part of changing that standard.
 
 ## Commands
 

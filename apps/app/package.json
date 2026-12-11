@@ -1,0 +1,10 @@
+{
+  "name": "app",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "start": "swift run EyeBreak",
+    "test": "swift test",
+    "build": "swift build -c release --arch arm64"
+  }
+}

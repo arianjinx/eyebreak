@@ -1,0 +1,17 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "eyebreak",
+    },
+    "apps/app": {
+      "name": "app",
+      "version": "0.1.0",
+    },
+  },
+  "trustedDependencies": [],
+  "packages": {
+    "app": ["app@workspace:apps/app"],
+  }
+}

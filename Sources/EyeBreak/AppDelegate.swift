@@ -38,10 +38,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TimerHost {
   }
 
   func openSettings() {
-    let controller = settingsWindow ?? SettingsWindowController(settings: timer.settings) { [weak self] settings in
-      SettingsStore.save(settings)
-      self?.send(.updateSettings(settings))
-    }
+    let controller = settingsWindow ?? SettingsWindowController(
+      settings: timer.settings, reminders: reminderConfigs,
+      apply: { [weak self] settings in
+        SettingsStore.save(settings)
+        self?.send(.updateSettings(settings))
+      },
+      applyReminder: { [weak self] kind, config in
+        ReminderStore.save(config, for: kind)
+        self?.reminderConfigs[kind] = config
+        self?.reschedule()
+      },
+      preview: { [weak self] kind, config in self?.cards.show(kind, config: config) })
     settingsWindow = controller
     controller.show()
   }

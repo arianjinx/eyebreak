@@ -5,6 +5,7 @@ A macOS menubar app for the 20-20-20 rule. After each focus session it covers ev
 - `Sources/EyeBreakCore`: the pure core. `BreakTimer` is a state machine (focus, break, paused) driven by `handle(_:at:)`. Time always comes in as an argument. `Readout` turns a timer into text and gives the next moment the title changes.
 - `Sources/EyeBreak`: the AppKit shell. It holds one `BreakTimer`, sends it every input (clock, menu, overlay, lock, sleep), and draws the result. It schedules the next tick at `Readout.nextRedraw`: once a minute while the title shows minutes, once a second only in the last minute and during a break, and never while paused.
 - Settings live in UserDefaults as seconds: `focusSeconds`, `breakSeconds`, `longBreakSeconds`, `sessionsPerLongBreak`. Launch arguments override them, such as `-focusSeconds 5 -breakSeconds 5`.
+- Reminder settings, per kind (`blink`, `posture`): `<kind>Enabled`, `<kind>Seconds`, `<kind>Size`, `<kind>Position`, `<kind>Sound`. Launch arguments work too, such as `-blinkEnabled NO -postureSeconds 6`. Sounds are only Pop, Tink and Morse.
 - The packaged app adds itself to Login Items on its first run.
 
 ## Commands

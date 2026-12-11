@@ -46,10 +46,20 @@ final class SettingRow: NSObject {
 final class SettingsWindowController: NSObject {
   private let window: NSWindow
   private let rows: [SettingRow]
+  private let sections: [ReminderSection]
   private let apply: (Settings) -> Void
 
-  init(settings: Settings, apply: @escaping (Settings) -> Void) {
+  init(
+    settings: Settings, reminders: [ReminderKind: ReminderConfig], apply: @escaping (Settings) -> Void,
+    applyReminder: @escaping (ReminderKind, ReminderConfig) -> Void,
+    preview: @escaping (ReminderKind, ReminderConfig) -> Void
+  ) {
     self.apply = apply
+    sections = ReminderKind.allCases.map { kind in
+      ReminderSection(
+        kind: kind, config: reminders[kind] ?? kind.defaults,
+        onChange: { applyReminder(kind, $0) }, onPreview: { preview(kind, $0) })
+    }
     var notify: () -> Void = {}
     let forward: () -> Void = { notify() }
     rows = [
@@ -69,17 +79,20 @@ final class SettingsWindowController: NSObject {
     grid.rowSpacing = 12
     grid.columnSpacing = 12
     grid.column(at: 0).xPlacement = .trailing
-    grid.translatesAutoresizingMaskIntoConstraints = false
-    let content = NSView()
-    content.addSubview(grid)
-    NSLayoutConstraint.activate([
-      grid.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
-      grid.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
-      grid.topAnchor.constraint(equalTo: content.topAnchor, constant: 24),
-      grid.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -24),
-    ])
+    let reminderRow = NSStackView(views: sections.map(\.view))
+    reminderRow.orientation = .horizontal
+    reminderRow.alignment = .top
+    reminderRow.spacing = 32
+    let content = NSStackView(views: [grid, NSBox.separator(), reminderRow])
+    content.orientation = .vertical
+    content.alignment = .leading
+    content.spacing = 16
+    content.edgeInsets = NSEdgeInsets(top: 24, left: 24, bottom: 24, right: 24)
     window.contentView = content
+    window.setContentSize(content.fittingSize)
   }
+
+  var reminderSections: [ReminderSection] { sections }
 
   func show() {
     window.center()
@@ -94,5 +107,13 @@ final class SettingsWindowController: NSObject {
       shortBreakSeconds: rows[1].value,
       longBreakSeconds: rows[2].value * 60,
       sessionsPerLongBreak: rows[3].value))
+  }
+}
+
+private extension NSBox {
+  static func separator() -> NSBox {
+    let box = NSBox()
+    box.boxType = .separator
+    return box
   }
 }

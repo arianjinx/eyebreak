@@ -71,15 +71,24 @@ public enum NudgePlan {
 }
 
 /// Which reminders are due, measured in focus time, so they wait through pauses and never show on a break.
+/// With `whilePaused`, a pause the person can see (not locked, not asleep) keeps each reminder at its own interval.
 public struct NudgeClock: Equatable, Sendable {
   private var shownThrough: TimeInterval = 0
+  private var pauseStart: Date?
+  private var pauseShown: TimeInterval = 0
 
   public init() {}
 
   /// The kinds due now. Each is marked shown, and several missed slots of one kind show once.
-  public mutating func due(_ timer: BreakTimer, reminders: [Reminder], at now: Date) -> [ReminderKind] {
+  public mutating func due(_ timer: BreakTimer, reminders: [Reminder], whilePaused: Bool = false, at now: Date) -> [ReminderKind] {
     let elapsed = timer.focusElapsed(at: now)
     if elapsed < shownThrough { shownThrough = 0 }
+    if let start = visiblePauseStart(timer, at: now) {
+      let paused = now.timeIntervalSince(start)
+      defer { pauseShown = paused }
+      guard whilePaused else { return [] }
+      return reminders.filter { slot(paused, $0) > slot(pauseShown, $0) }.map(\.kind)
+    }
     guard case .focus = timer.phase else { return [] }
     let plan = NudgePlan.plan(focus: elapsed + timer.remaining(at: now), reminders: reminders)
     let kinds = plan.filter { $0.offset > shownThrough && $0.offset <= elapsed }.map(\.kind)
@@ -88,11 +97,31 @@ public struct NudgeClock: Equatable, Sendable {
   }
 
   /// The moment the next reminder is due, or nil when none is due before the session ends.
-  public func next(_ timer: BreakTimer, reminders: [Reminder], at now: Date) -> Date? {
+  public func next(_ timer: BreakTimer, reminders: [Reminder], whilePaused: Bool = false, at now: Date) -> Date? {
+    if case .paused(_, _, let reasons) = timer.phase {
+      guard whilePaused, let pauseStart, reasons.isDisjoint(with: Self.unseen) else { return nil }
+      return reminders.map { pauseStart.addingTimeInterval(TimeInterval((slot(pauseShown, $0) + 1) * $0.everySeconds)) }.min()
+    }
     guard case .focus = timer.phase else { return nil }
     let elapsed = timer.focusElapsed(at: now)
     let plan = NudgePlan.plan(focus: elapsed + timer.remaining(at: now), reminders: reminders)
     guard let next = plan.first(where: { $0.offset > shownThrough }) else { return nil }
     return now.addingTimeInterval(max(0, next.offset - elapsed))
+  }
+
+  private static let unseen: Set<PauseReason> = [.locked, .asleep]
+
+  private mutating func visiblePauseStart(_ timer: BreakTimer, at now: Date) -> Date? {
+    guard case .paused(_, _, let reasons) = timer.phase, reasons.isDisjoint(with: Self.unseen) else {
+      pauseStart = nil
+      pauseShown = 0
+      return nil
+    }
+    if pauseStart == nil { pauseStart = now; pauseShown = 0 }
+    return pauseStart
+  }
+
+  private func slot(_ paused: TimeInterval, _ reminder: Reminder) -> Int {
+    Int(paused / TimeInterval(reminder.everySeconds))
   }
 }

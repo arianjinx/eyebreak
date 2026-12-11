@@ -6,3 +6,4 @@ dist/
 /decisions.tsv
 .swiftpm/
 .DS_Store
+/.claude/worktrees/

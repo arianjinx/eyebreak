@@ -111,8 +111,6 @@ final class SettingsWindowController: NSObject {
     window.setContentSize(content.fittingSize)
   }
 
-  var reminderSections: [ReminderSection] { sections }
-
   func show() {
     window.center()
     NSApp.activate()

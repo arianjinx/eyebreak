@@ -143,9 +143,6 @@ final class AutoPauses {
       .filter { !$0.isAllDay && $0.availability != .free }
       .map { ($0.startDate, $0.endDate) }
   }
-
-  /// The names of the Mac's microphones, for the Settings hint.
-  static func microphoneNames() -> [String] { Microphones.devices().map(\.name) }
 }
 
 /// Calendar events as busy spans: whether one covers a moment, and when that next changes.

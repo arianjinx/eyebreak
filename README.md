@@ -24,7 +24,7 @@ The menu shows the countdown, Start break now, Postpone +1m, +5m and +15m, Pause
 
 The timer pauses while the screen is locked or the Mac sleeps. The packaged app adds itself to Login Items on its first run, and Start at Login in the menu turns that off.
 
-To install the app in /Applications and open it:
+EyeBreak is not on any store and nothing is deployed: you build it on your own Mac. To install the app in /Applications and open it:
 
 ```sh
 bun run install:app

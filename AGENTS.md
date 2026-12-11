@@ -2,6 +2,8 @@
 
 A macOS menubar app for the 20-20-20 rule. After each focus session it covers every screen for a short break. Every third break is a long one. One native Swift binary: AppKit, no SwiftUI, no runtime beside it.
 
+Kind: native Swift, a SwiftPM macOS menu-bar app, because it covers every screen with AppKit windows and follows lock and sleep. Early: there is no `LAUNCH.md`, and the app runs only on the owner's Mac.
+
 - `Sources/EyeBreakCore`: the pure core. `BreakTimer` is a state machine (focus, break, paused) driven by `handle(_:at:)`. Time always comes in as an argument. `Readout` turns a timer into text and gives the next moment the title changes.
 - `Sources/EyeBreak`: the AppKit shell. It holds one `BreakTimer`, sends it every input (clock, menu, overlay, lock, sleep), and draws the result. It schedules the next tick at `Readout.nextRedraw`: once a minute while the title shows minutes, once a second only in the last minute and during a break, and never while paused.
 - Settings live in UserDefaults as seconds: `focusSeconds`, `breakSeconds`, `longBreakSeconds`, `sessionsPerLongBreak`. Launch arguments override them, such as `-focusSeconds 5 -breakSeconds 5`.
@@ -14,13 +16,22 @@ A macOS menubar app for the 20-20-20 rule. After each focus session it covers ev
 - Run: `bun run start`, or `bun run start -- -focusSeconds 5 -breakSeconds 5` for a quick cycle.
 - Test: `bun run test`
 - Package: `bun run bundle` builds `dist/EyeBreak.app`. `bun run install:app` also copies it to /Applications and opens it.
-- Gate: `bun run check` runs `scripts/verify.sh`: the tests, an arm64 release build, and the privacy, agent-commit and secret checks. `.githooks/pre-push` runs it too; `bun install` turns the hooks on, or run `git config core.hooksPath .githooks` once.
+- Gate: `bun run check` runs `scripts/verify.sh`. The orb half runs anywhere: the frozen install, the agent files, the Bun supply settings, `bash -n` on every script, no third-party package, and the privacy, agent-commit and secret checks. The app half runs the tests and an arm64 release build, unless `VERIFY_SKIP_APP=1`. `.githooks/pre-push` runs it and `.githooks/commit-msg` refuses an agent in a commit; `bash .agents/setup` turns the hooks on and installs Bun and gitleaks.
 - Score: `scripts/score` prints R0 and R1. `scripts/score --app` adds R2 to R4: it builds and launches the packaged app twice and covers every screen with a 3-second break, so run it only when that is fine.
+
+## Where work runs
+
+- An orb on Linux edits the repo and runs `VERIFY_SKIP_APP=1 scripts/verify.sh`. Export it before a push there, so the pre-push hook skips the app half.
+- The Mac runs the full gate, `scripts/score --app` and `bun run install:app`. Code that needs the Mac waits for a Mac pass.
 
 ## Landing
 
 - Work lands on `main`; there is no pull request. A push deploys nothing.
 - End every slice with `git pull --rebase && scripts/verify.sh && git push`. Keep slices small and leave nothing unpushed.
+
+## Deploys
+
+Nothing is deployed. The owner installs the app on his own Mac with `bun run install:app`. To roll back, check out the last good commit and run it again.
 
 ## Goal
 

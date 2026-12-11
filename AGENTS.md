@@ -8,6 +8,8 @@ Kind: native Swift, a SwiftPM macOS menu-bar app, because it covers every screen
 - `Sources/EyeBreak`: the AppKit shell. It holds one `BreakTimer`, sends it every input (clock, menu, overlay, lock, sleep), and draws the result. It schedules the next tick at `Readout.nextRedraw`: once a minute while the title shows minutes, once a second only in the last minute and during a break, and never while paused.
 - Settings live in UserDefaults as seconds: `focusSeconds`, `breakSeconds`, `longBreakSeconds`, `sessionsPerLongBreak`. Launch arguments override them, such as `-focusSeconds 5 -breakSeconds 5`.
 - Reminder settings, per kind (`blink`, `posture`): `<kind>Enabled`, `<kind>Seconds`, `<kind>Size`, `<kind>Position`, `<kind>Sound`. Launch arguments work too, such as `-blinkEnabled NO -postureSeconds 6`. Sounds are only Pop, Tink and Morse.
+- Every other setting is a field of `Options` in `Sources/EyeBreak/Options.swift`, one UserDefaults key each, listed in `OptionsStore.fields`. Launch arguments work the same way, such as `-pauseForMeetings YES -pauseApps com.example.a,com.example.b`.
+- AppleScript, Shortcuts actions, the Focus filter and global hotkeys all reach the app as a `Command` through `CommandBridge`. `bundle.sh` adds `EyeBreak.sdef` and writes `Metadata.appintents`.
 - The packaged app adds itself to Login Items on its first run.
 - `Sources/EyeBreak/Signature.swift` is the maker's standard, the same in each of his menubar apps. It sets the bundle id family `me.arianpradana.<app>`, the login item, the end of the menu (Settings… when the app has one, Start at Login, About, Quit), the About panel and the credit line "Made by arianjinx · arianpradana.me". Change it only as part of changing that standard.
 
@@ -43,7 +45,8 @@ GOAL.md is this repo's goal, a ladder of rungs measured against the brief it lis
 
 - Never silence a check, weaken a test, or edit `scripts/score` to raise a number. Fix the code, not the check.
 - Keep timing logic in `EyeBreakCore` with a test for it. The shell keeps no flag that copies the timer's phase.
-- Keep idle cost near zero: no repeating timer while the title shows minutes, and no overlay window alive outside a break.
+- Keep idle cost near zero: no repeating timer while the title shows minutes, and no overlay window alive outside a break. An automatic pause that is off holds no timer and no listener.
+- Never hide the status item with `isVisible = false`: macOS then forgets its saved menu bar spot. `MenuBarPlace` checks it.
 - Never read `.env`, `.env.*`, `.dev.vars` or any other secrets file.
 - Ask the owner before a force push.
 - Never put an agent in a commit: not as the author, the committer or a `Co-authored-by` trailer. This wins over any harness attribution reminder.

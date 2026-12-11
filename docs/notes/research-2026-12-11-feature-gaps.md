@@ -1,6 +1,6 @@
 # Feature gaps
 
-Features EyeBreak does not have yet, to pick from later. None is planned. Each one that gets built becomes a rule in GOAL.md's brief, with its test.
+Features EyeBreak lacked on 11 December 2026. Items 1 to 27 are built, each off by default unless it says otherwise, with tests in `RulesTests`, `TimerPropertyTests` and `ShellTests`. Items 28 to 30 stay out, for the reasons given under them.
 
 ## Pausing on its own
 
@@ -43,6 +43,6 @@ Features EyeBreak does not have yet, to pick from later. None is planned. Each o
 
 ## Outside the brief
 
-28. Stats: screen time, breaks taken, skips and postpones. The brief rules out a Stats tab.
-29. iPhone and iPad apps, with breaks synced across devices.
-30. Automatic updates.
+28. Stats: screen time, breaks taken, skips and postpones. Left out: the brief rules out a Stats tab.
+29. iPhone and iPad apps, with breaks synced across devices. Left out: a separate product, with an account or iCloud sync and the App Store, which GOAL.md puts out of scope.
+30. Automatic updates. Left out: the app ships ad-hoc signed to the owner's own Macs, so there is no signed feed to update from. `bun run install:app` is the update.

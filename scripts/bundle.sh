@@ -9,7 +9,8 @@ swift build -c release --arch arm64 --product EyeBreak
 bin_dir=$(swift build -c release --arch arm64 --show-bin-path)
 
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp assets/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 cp "$bin_dir/EyeBreak" "$app/Contents/MacOS/EyeBreak"
 strip -x "$app/Contents/MacOS/EyeBreak"
 
@@ -21,6 +22,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleName</key><string>EyeBreak</string>
   <key>CFBundleDisplayName</key><string>EyeBreak</string>
   <key>CFBundleIdentifier</key><string>me.arianpradana.eyebreak</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleExecutable</key><string>EyeBreak</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>

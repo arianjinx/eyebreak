@@ -323,13 +323,14 @@ public struct BreakTimer: Equatable, Sendable {
 
   /// Counts the upcoming or running break as taken.
   private mutating func endSession(at now: Date) {
-    sessionsDone = upcomingBreak == .long ? 0 : sessionsDone + 1
+    sessionsDone = upcomingBreak == .long ? 0 : min(sessionsDone + 1, settings.sessionsPerLongBreak - 1)
     postponesThisSession = 0
     breakStarted = nil
   }
 
   private mutating func apply(_ new: Settings, at now: Date) {
     settings = new
+    sessionsDone = min(sessionsDone, new.sessionsPerLongBreak - 1)
     let left = max(0, TimeInterval(new.focusSeconds) - focusElapsed(at: now))
     switch phase {
     case .focus(_, let before, let since):

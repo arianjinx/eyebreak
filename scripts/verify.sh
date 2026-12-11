@@ -40,6 +40,7 @@ if [ "${VERIFY_SKIP_APP:-}" = 1 ]; then
 else
   swift test || fail "swift test failed"
   swift build -c release --arch arm64 || fail "the arm64 release build failed"
+  scripts/fv || fail "scripts/fv: the break timer model check failed"
 fi
 
 if [ "$failures" -gt 0 ]; then

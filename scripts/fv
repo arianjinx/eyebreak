@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# Model-checks spec/BreakTimer.tla with TLC: the safety run and the liveness run.
+# FV_SPEC_DIR points it at a copy of spec/, for trying a broken variant without touching the real one.
+jar=${TLA2TOOLS_JAR:-$HOME/.cache/tlaplus/v1.7.4/tla2tools.jar}
+spec=${FV_SPEC_DIR:-spec}
+
+if ! command -v java >/dev/null; then
+  echo "fv: java not found. Install a JDK 11 or newer (17 works) and run again." >&2
+  exit 2
+fi
+if [ ! -f "$jar" ]; then
+  echo "fv: TLA+ tools not found at $jar." >&2
+  echo "fv: download tla2tools.jar from https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4 to that path, or set TLA2TOOLS_JAR." >&2
+  exit 2
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+tlc() {
+  java -XX:+UseParallelGC -cp "$jar" tlc2.TLC -workers auto -metadir "$work/$1" \
+    -config "$spec/$1.cfg" "$spec/BreakTimer.tla" >"$work/$1.log" 2>&1
+}
+
+show_error() {
+  sed -n '/^Error:/,$p' "$work/$1.log" | grep -vE '^(Progress|Finished checking|Checking temporal)' >&2
+}
+
+failed=0
+for cfg in BreakTimer Live; do
+  start=$SECONDS
+  if tlc "$cfg"; then
+    states=$(grep -oE '[0-9,]+ distinct states found, 0 states left' "$work/$cfg.log" | tail -1 | cut -d' ' -f1)
+    echo "fv: $cfg.cfg holds, $states distinct states, $((SECONDS - start))s"
+  else
+    echo "fv: $cfg.cfg FAILED:" >&2
+    show_error "$cfg"
+    failed=1
+  fi
+done
+
+if [ "$failed" = 1 ]; then
+  echo "fv: RED" >&2
+  exit 1
+fi
+echo "fv: green"

@@ -5,7 +5,7 @@ import JedaCore
 final class OverlayController: NSObject {
   private unowned let host: TimerHost
   private var windows: [OverlayWindow] = []
-  private var firstEscape: Date?
+  private var escapes = DoubleTap()
 
   init(host: TimerHost) {
     self.host = host
@@ -19,12 +19,12 @@ final class OverlayController: NSObject {
     guard case .onBreak(let kind, let ends) = timer.phase else { return tearDown() }
     if windows.isEmpty { build() }
     let remaining = ends.timeIntervalSince(now)
-    let pending = firstEscape.map { now.timeIntervalSince($0) < 2 } ?? false
+    let pending = escapes.isWaiting(at: now)
     for window in windows { window.show(kind: kind, remaining: remaining, escapePending: pending) }
   }
 
   private func build() {
-    firstEscape = nil
+    escapes = DoubleTap()
     windows = NSScreen.screens.map { screen in
       let window = OverlayWindow(screen: screen)
       window.onEscape = { [weak self] in self?.escape() }
@@ -39,16 +39,13 @@ final class OverlayController: NSObject {
   private func tearDown() {
     for window in windows { window.orderOut(nil) }
     windows = []
-    firstEscape = nil
   }
 
-  /// A second Esc within two seconds skips the break.
   private func escape() {
     let now = Date.now
-    if let first = firstEscape, now.timeIntervalSince(first) < 2 {
+    if escapes.press(at: now) {
       host.send(.skipBreak)
     } else {
-      firstEscape = now
       sync(timer: host.timer, at: now)
     }
   }

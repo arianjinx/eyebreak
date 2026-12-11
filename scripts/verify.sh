@@ -12,6 +12,18 @@ while IFS= read -r f; do
   case $(head -1 "$f") in '#!'*sh*) bash -n "$f" || fail "$f does not parse" ;; esac
 done < <(git ls-files .agents .githooks scripts)
 
+# Install: the frozen lockfile, offline.
+bun install --frozen-lockfile --offline >/dev/null 2>&1 \
+  || fail "bun install --frozen-lockfile --offline failed; run .agents/setup once online"
+
+# Supply: Bun pinned, exact versions, a 3-day cooldown, and no install scripts.
+grep -qx 'exact = true' bunfig.toml || fail "bunfig.toml must set exact = true under [install]"
+grep -qx 'minimumReleaseAge = 259200' bunfig.toml || fail "bunfig.toml must keep the 3-day cooldown, minimumReleaseAge = 259200"
+jq -e '.packageManager | test("^bun@[0-9]+\\.[0-9]+\\.[0-9]+$")' package.json >/dev/null \
+  || fail "package.json must pin packageManager to bun@<exact version>"
+jq -e '.trustedDependencies == []' package.json >/dev/null \
+  || fail "package.json trustedDependencies must be [] until a named package needs its install script"
+
 # Agent files: CLAUDE.md holds only @AGENTS.md, and each harness runs .agents/setup.
 [ -f CLAUDE.md ] && [ ! -L CLAUDE.md ] && [ "$(cat CLAUDE.md)" = "@AGENTS.md" ] \
   || fail "CLAUDE.md must be a regular file holding only the line @AGENTS.md"

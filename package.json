@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "author": "arianjinx (https://arianpradana.me)",
   "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.5",
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || true",
     "start": "swift run EyeBreak",
@@ -11,5 +13,6 @@
     "bundle": "scripts/bundle.sh",
     "install:app": "scripts/bundle.sh --install",
     "score": "scripts/score"
-  }
+  },
+  "trustedDependencies": []
 }

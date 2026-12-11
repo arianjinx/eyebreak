@@ -2,12 +2,29 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Safe to run twice: it turns on the hooks and installs gitleaks on any machine.
+# Safe to run twice: it turns on the hooks and installs the pinned Bun and gitleaks on any machine.
 # EyeBreak is an AppKit app: swift test, the build and scripts/score need a Mac with Swift 6.2 and jq.
 git config core.hooksPath .githooks
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 sha256() { if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+
+bun_version=$(sed -n 's/.*"packageManager": "bun@\([^"]*\)".*/\1/p' package.json)
+if [ "$(bun --version 2>/dev/null || true)" != "$bun_version" ]; then
+  case "$(uname -s)-$(uname -m)" in
+    Darwin-arm64) target=darwin-aarch64 ;;
+    Linux-x86_64) target=linux-x64 ;;
+    Linux-aarch64) target=linux-aarch64 ;;
+    *) echo "setup: no Bun build for $(uname -sm)" >&2 && exit 1 ;;
+  esac
+  base="https://github.com/oven-sh/bun/releases/download/bun-v$bun_version"
+  curl -fsSL -o "$tmp/bun-$target.zip" "$base/bun-$target.zip"
+  curl -fsSL "$base/SHASUMS256.txt" | grep " bun-$target.zip\$" | (cd "$tmp" && sha256 -c --quiet -)
+  unzip -qo "$tmp/bun-$target.zip" -d "$tmp"
+  mkdir -p "$HOME/.bun/bin"
+  install -m 755 "$tmp/bun-$target/bun" "$HOME/.bun/bin/bun"
+  command -v bun >/dev/null || echo "setup: Bun is in ~/.bun/bin; put that folder on PATH" >&2
+fi
 
 if ! command -v gitleaks >/dev/null; then
   if [ "$(uname)" = Darwin ]; then
@@ -29,6 +46,7 @@ if ! command -v gitleaks >/dev/null; then
   fi
 fi
 
+PATH="$HOME/.bun/bin:$PATH" bun install --frozen-lockfile
 
 if [ "$(uname)" != Darwin ]; then
   echo "setup: the app half needs a Mac; here run VERIFY_SKIP_APP=1 scripts/verify.sh" >&2

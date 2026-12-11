@@ -17,19 +17,20 @@ A macOS menubar app for the 20-20-20 rule. After each focus session it covers ev
 - Gate: `bun run check` runs `scripts/verify.sh`: the tests, an arm64 release build, and the privacy, agent-commit and secret checks. `.githooks/pre-push` runs it too; `bun install` turns the hooks on, or run `git config core.hooksPath .githooks` once.
 - Score: `scripts/score` prints R0 and R1. `scripts/score --app` adds R2 to R4: it builds and launches the packaged app twice and covers every screen with a 3-second break, so run it only when that is fine.
 
-## Hill climb
+## Landing
+
+- Work lands on `main`; there is no pull request. A push deploys nothing.
+- End every slice with `git pull --rebase && scripts/verify.sh && git push`. Keep slices small and leave nothing unpushed.
+
+## Goal
 
 GOAL.md is this repo's goal, a ladder of rungs measured against the brief it lists and an empty status-item app on the same Mac. `scripts/score` prints every rung's number and its first failing case. To climb it:
 
 > /poteto-mode Hillclimb. The metric is the lowest rung in GOAL.md below its frontier, as `scripts/score` prints it, and the gate is `scripts/verify.sh`. Stop when every rung reaches its frontier.
 
-- Follow `LOOP.md`, and record each step in `FRONTIER.jsonl` and `FRONTIER.md`.
-- Never silence a check, weaken a test, or edit `scripts/score` to raise a number.
-- End every slice with `git pull --rebase && scripts/verify.sh && git push`. Keep slices small and leave nothing unpushed. Work lands on `main`; there is no pull request.
-- R5, Taste, moves only on the owner's yes.
-
 ## Rules
 
+- Never silence a check, weaken a test, or edit `scripts/score` to raise a number. Fix the code, not the check.
 - Keep timing logic in `EyeBreakCore` with a test for it. The shell keeps no flag that copies the timer's phase.
 - Keep idle cost near zero: no repeating timer while the title shows minutes, and no overlay window alive outside a break.
 - Never read `.env`, `.env.*`, `.dev.vars` or any other secrets file.

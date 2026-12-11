@@ -1,0 +1,23 @@
+# Jeda
+
+A macOS menubar app for the 20-20-20 rule. After each focus session it covers every screen for a short break. Every third break is a long one. One native Swift binary: AppKit, no SwiftUI, no runtime beside it.
+
+- `Sources/JedaCore`: the pure core. `BreakTimer` is a state machine (focus, break, paused) driven by `handle(_:at:)`. Time always comes in as an argument. `Readout` turns a timer into text and gives the next moment the title changes.
+- `Sources/Jeda`: the AppKit shell. It holds one `BreakTimer`, sends it every input (clock, menu, overlay, lock, sleep), and draws the result. It schedules the next tick at `Readout.nextRedraw`: once a minute while the title shows minutes, once a second only in the last minute and during a break, and never while paused.
+- Settings live in UserDefaults as seconds: `focusSeconds`, `breakSeconds`, `longBreakSeconds`, `sessionsPerLongBreak`. Launch arguments override them, such as `-focusSeconds 5 -breakSeconds 5`.
+- The packaged app adds itself to Login Items on its first run.
+
+## Commands
+
+- Run: `bun run start`, or `bun run start -- -focusSeconds 5 -breakSeconds 5` for a quick cycle.
+- Test: `bun run test`
+- Package: `bun run bundle` builds `dist/Jeda.app`. `bun run install:app` also copies it to /Applications and opens it.
+- Gate: `bun run check` runs `scripts/verify.sh`: the tests, an arm64 release build, and the privacy, agent-commit and secret checks.
+
+## Rules
+
+- Keep timing logic in `JedaCore` with a test for it. The shell keeps no flag that copies the timer's phase.
+- Keep idle cost near zero: no repeating timer while the title shows minutes, and no overlay window alive outside a break.
+- Never put an agent in a commit: not as the author, the committer or a `Co-authored-by` trailer.
+- Name only this repo. Commits, comments and files never mention another repo, this computer's hostname, a username or a home path.
+- Stop only the Jeda process you started, by its PID.

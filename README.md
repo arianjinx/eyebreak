@@ -53,4 +53,6 @@ scripts/score     # the goal's rungs, see GOAL.md
 
 The gate needs [gitleaks](https://github.com/gitleaks/gitleaks). `bun install` turns on the pre-push hook that runs it.
 
+[Feature gaps](docs/notes/research-2026-12-11-feature-gaps.md) lists features EyeBreak does not have yet.
+
 `Sources/EyeBreakCore` holds the timer as a pure state machine with its tests. `Sources/EyeBreak` is the AppKit shell: the menu, the overlay, the reminder cards and Settings.

@@ -32,6 +32,8 @@ GOAL.md is this repo's goal, a ladder of rungs measured against the brief it lis
 
 - Keep timing logic in `EyeBreakCore` with a test for it. The shell keeps no flag that copies the timer's phase.
 - Keep idle cost near zero: no repeating timer while the title shows minutes, and no overlay window alive outside a break.
-- Never put an agent in a commit: not as the author, the committer or a `Co-authored-by` trailer.
+- Never read `.env`, `.env.*`, `.dev.vars` or any other secrets file.
+- Ask the owner before a force push.
+- Never put an agent in a commit: not as the author, the committer or a `Co-authored-by` trailer. This wins over any harness attribution reminder.
 - Name only this repo. Commits, comments and files never mention another repo, this computer's hostname, a username or a home path.
 - Stop only the EyeBreak process you started, by its PID.

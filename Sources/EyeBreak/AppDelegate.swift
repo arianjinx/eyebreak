@@ -14,6 +14,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TimerHost {
   private var clock: Timer?
   private lazy var statusMenu = StatusMenu(host: self)
   private lazy var overlay = OverlayController(host: self)
+  private var nudgeClock = NudgeClock()
+  private let cards = ReminderCards()
+  private var reminderConfigs = ReminderStore.loadAll()
   private var settingsWindow: SettingsWindowController?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
@@ -24,9 +27,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TimerHost {
   }
 
   func send(_ event: Event) {
-    timer.handle(event, at: .now)
+    let now = Date.now
+    timer.handle(event, at: now)
     statusMenu.update(timer: timer)
     overlay.sync(timer: timer)
+    let due = nudgeClock.due(timer, reminders: ReminderStore.reminders(reminderConfigs), at: now)
+    if case .focus = timer.phase {} else { cards.dismissAll() }
+    for kind in due { cards.show(kind, config: reminderConfigs[kind] ?? kind.defaults) }
     reschedule()
   }
 
@@ -43,7 +50,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TimerHost {
   private func reschedule() {
     clock?.invalidate()
     clock = nil
-    guard let next = Readout.nextRedraw(timer, after: .now) else { return }
+    let now = Date.now
+    let reminders = ReminderStore.reminders(reminderConfigs)
+    guard let next = [Readout.nextRedraw(timer, after: now), nudgeClock.next(timer, reminders: reminders, at: now)]
+      .compactMap({ $0 }).min() else { return }
     let fire = Timer(fire: next.addingTimeInterval(0.02), interval: 0, repeats: false) { [weak self] _ in
       MainActor.assumeIsolated { self?.send(.tick) }
     }

@@ -1,0 +1,12 @@
+{
+  "name": "jeda",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "start": "swift run Jeda",
+    "test": "swift test",
+    "check": "scripts/verify.sh",
+    "bundle": "scripts/bundle.sh",
+    "install:app": "scripts/bundle.sh --install"
+  }
+}

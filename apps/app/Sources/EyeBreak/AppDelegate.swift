@@ -1,5 +1,6 @@
 import AppKit
 import EyeBreakCore
+@preconcurrency import UserNotifications
 
 /// What the menu, overlay and settings window need from the app: read the timer, send it events.
 protocol TimerHost: AnyObject {
@@ -13,7 +14,7 @@ protocol TimerHost: AnyObject {
 }
 
 /// Owns the one `BreakTimer`, feeds it every input, and redraws from its phase after each event.
-final class AppDelegate: NSObject, NSApplicationDelegate, TimerHost {
+final class AppDelegate: NSObject, NSApplicationDelegate, TimerHost, UNUserNotificationCenterDelegate {
   private(set) var options: Options
   private(set) var timer: BreakTimer
   private var clock: Timer?
@@ -37,12 +38,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TimerHost {
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     Signature.shared.enableLoginOnFirstRun()
+    if Signature.isPackaged { UNUserNotificationCenter.current().delegate = self }
     CommandBridge.run = { [weak self] in self?.run($0) }
     observeLockAndSleep()
     applyOptions()
     statusMenu.update(timer: timer)
     reschedule()
   }
+
+  /// Banners still show while EyeBreak is the front app, as it is during a break.
+  nonisolated func userNotificationCenter(
+    _ center: UNUserNotificationCenter, willPresent notification: UNNotification
+  ) async -> UNNotificationPresentationOptions { [.banner, .sound] }
 
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     if case .onBreak = timer.phase, options.blockQuitDuringBreak { return .terminateCancel }
@@ -59,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TimerHost {
     overlay.sync(timer: timer)
     if case .onBreak = timer.phase, options.nudgeWhenWorkingOnBreak, !workedOnBreak, event == .tick, Effects.idleSeconds() < 1 {
       workedOnBreak = true
-      Effects.notify("Still working?", "Rest your eyes until the break ends.")
+      overlay.nudge()
     }
     let reminders = ReminderStore.reminders(reminderConfigs)
     let due = nudgeClock.due(timer, reminders: reminders, whilePaused: options.remindersWhilePaused, at: now)
@@ -81,6 +88,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TimerHost {
   }
 
   func update(_ options: Options) {
+    let wantsNotifications = { (o: Options) in o.notifyBreakStart || o.notifyBreakEnd || o.alertOnAutoPause }
+    if wantsNotifications(options), !wantsNotifications(self.options) { Effects.askToNotify() }
     OptionsStore.save(options)
     self.options = options
     applyOptions()

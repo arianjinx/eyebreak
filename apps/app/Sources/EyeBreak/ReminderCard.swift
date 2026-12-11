@@ -90,8 +90,8 @@ final class ReminderPanel: NSPanel {
     let title = NSTextField(labelWithString: kind.cardTitle)
     title.font = .systemFont(ofSize: 16 * scale, weight: .semibold)
     let line = NSTextField(wrappingLabelWithString: kind.cardLine)
-    line.font = .systemFont(ofSize: 12 * scale)
-    line.textColor = .secondaryLabelColor
+    line.font = .systemFont(ofSize: max(12 * scale, 11))
+    line.textColor = NSColor.white.withAlphaComponent(0.8)
     line.maximumNumberOfLines = 2
     let text = NSStackView(views: [title, line])
     text.orientation = .vertical
@@ -138,12 +138,18 @@ final class DimPanel: NSPanel {
 final class ReminderCards {
   static let fadeIn: TimeInterval = 0.25
   static let stay: TimeInterval = 4
-  static let fadeOut: TimeInterval = 0.4
+  static let fadeOut: TimeInterval = 0.2
+  /// How far a card travels in from its screen edge as it appears.
+  static let travel: CGFloat = 8
 
   private final class Live {
     let panels: [(NSPanel, CGFloat)]
+    let config: ReminderConfig
     var timer: Timer?
-    init(panels: [(NSPanel, CGFloat)]) { self.panels = panels }
+    init(panels: [(NSPanel, CGFloat)], config: ReminderConfig) {
+      self.panels = panels
+      self.config = config
+    }
   }
 
   private var live: [ReminderKind: Live] = [:]
@@ -158,24 +164,48 @@ final class ReminderCards {
     return inUse.map { [$0] } ?? []
   }
 
-  /// A card of the same kind already up restarts.
+  /// A card of the same kind already up stays and restarts its stay, without flashing.
   func show(_ kind: ReminderKind, config: ReminderConfig, options: Options) {
     let screens = Self.screens(allScreens: options.remindersOnAllScreens)
     guard !screens.isEmpty else { return }
+    if let card = live[kind], card.config == config {
+      card.timer?.invalidate()
+      for (panel, alpha) in card.panels { fade(panel, to: alpha, duration: Self.fadeIn) }
+      config.sound.play()
+      return stay(kind, card)
+    }
     close(kind)
     var panels: [(NSPanel, CGFloat)] = []
     for screen in screens {
       if options.dimDuringReminders { panels.append((DimPanel(screen: screen), DimPanel.alpha)) }
       panels.append((ReminderPanel(kind: kind, config: config, visibleFrame: screen.visibleFrame), 1))
     }
-    let card = Live(panels: panels)
+    let card = Live(panels: panels, config: config)
     live[kind] = card
+    let offset = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? .zero : Self.offset(config.position)
     for (panel, alpha) in panels {
+      let final = panel.frame
       panel.alphaValue = 0
+      if panel is ReminderPanel { panel.setFrame(final.offsetBy(dx: offset.x, dy: offset.y), display: false) }
       panel.orderFrontRegardless()
-      fade(panel, to: alpha, duration: Self.fadeIn)
+      fade(panel, to: alpha, duration: Self.fadeIn, frame: panel is ReminderPanel ? final : nil)
     }
     config.sound.play()
+    stay(kind, card)
+  }
+
+  /// Toward the screen edge the card's cell sits on; the center cell does not move.
+  static func offset(_ cell: GridCell) -> CGPoint {
+    switch (cell.row, cell.column) {
+    case (0, _): CGPoint(x: 0, y: travel)
+    case (2, _): CGPoint(x: 0, y: -travel)
+    case (_, 0): CGPoint(x: -travel, y: 0)
+    case (_, 2): CGPoint(x: travel, y: 0)
+    default: .zero
+    }
+  }
+
+  private func stay(_ kind: ReminderKind, _ card: Live) {
     after(Self.fadeIn + Self.stay, card) { [weak self] in
       for (panel, _) in card.panels { self?.fade(panel, to: 0, duration: Self.fadeOut) }
       self?.after(Self.fadeOut, card) { self?.close(kind) }
@@ -195,10 +225,12 @@ final class ReminderCards {
     }
   }
 
-  private func fade(_ panel: NSPanel, to alpha: CGFloat, duration: TimeInterval) {
+  private func fade(_ panel: NSPanel, to alpha: CGFloat, duration: TimeInterval, frame: CGRect? = nil) {
     NSAnimationContext.runAnimationGroup { context in
       context.duration = duration
+      context.timingFunction = OverlayController.easeOut
       panel.animator().alphaValue = alpha
+      if let frame { panel.animator().setFrame(frame, display: false) }
     }
   }
 

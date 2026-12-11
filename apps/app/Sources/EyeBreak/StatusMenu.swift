@@ -9,12 +9,14 @@ final class StatusMenu: NSObject, NSMenuDelegate {
   private let countdown = NSMenuItem()
   private let startNow = NSMenuItem()
   private let postpones = [60, 300, 900].map { seconds in
-    let entry = NSMenuItem(title: "Postpone +\(seconds / 60)m", action: #selector(postpone(_:)), keyEquivalent: "")
+    let entry = NSMenuItem(title: StatusMenu.minutes(seconds / 60), action: #selector(postpone(_:)), keyEquivalent: "")
     entry.tag = seconds
     return entry
   }
+  private let postpone = NSMenuItem(title: "Postpone", action: nil, keyEquivalent: "")
   private let pause = NSMenuItem()
   private let pauseFor = NSMenuItem(title: "Pause for", action: nil, keyEquivalent: "")
+  private var pauseDurations: [NSMenuItem] = []
   private lazy var popover = CountdownPopover(host: host)
   private var popoverOn = false
   private let focusTime = NSMenuItem()
@@ -28,9 +30,33 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     configureMenu()
   }
 
+  /// A paused timer shows the crossed-out eye with no text; otherwise the eye and the time left.
   func update(timer: BreakTimer, at now: Date = .now) {
-    item.button?.title = " " + Readout.title(timer, at: now)
+    guard let button = item.button else { return }
+    var paused = false
+    if case .paused = timer.phase { paused = true }
+    let image = NSImage(systemSymbolName: paused ? "eye.slash" : "eye", accessibilityDescription: "EyeBreak")
+    image?.isTemplate = true
+    button.image = image
+    button.title = paused ? "" : " " + Readout.title(timer, at: now)
+    button.setAccessibilityValue(Self.spoken(timer, at: now))
     if popoverOn { popover.refresh(at: now) }
+  }
+
+  /// What VoiceOver reads for the menu bar item: "Break in 20 minutes", not "20m".
+  static func spoken(_ timer: BreakTimer, at now: Date) -> String {
+    let left = Readout.length(seconds: Int(timer.remaining(at: now).rounded(.up)))
+      .replacingOccurrences(of: "secs", with: "seconds").replacingOccurrences(of: "sec", with: "second")
+      .replacingOccurrences(of: "mins", with: "minutes").replacingOccurrences(of: "min", with: "minute")
+    switch timer.phase {
+    case .focus: return "Break in \(left)"
+    case .onBreak: return "On a break, \(left) left"
+    case .paused: return "Paused"
+    }
+  }
+
+  static func minutes(_ count: Int) -> String {
+    count < 60 ? (count == 1 ? "1 Minute" : "\(count) Minutes") : count == 60 ? "1 Hour" : "\(count / 60) Hours"
   }
 
   /// With the popover on, a click shows the large countdown and its buttons; a right-click still shows the menu.
@@ -71,11 +97,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
   private func configureButton() {
     guard let button = item.button else { return }
-    let image = NSImage(systemSymbolName: "eye", accessibilityDescription: "EyeBreak")
-    image?.isTemplate = true
-    button.image = image
     button.imagePosition = .imageLeading
-    button.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+    button.font = .monospacedDigitSystemFont(ofSize: NSFont.menuBarFont(ofSize: 0).pointSize, weight: .regular)
     item.menu = menu
   }
 
@@ -85,20 +108,29 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     countdown.isEnabled = false
     focusTime.isEnabled = false
     upcoming.isEnabled = false
-    startNow.title = "Start break now"
+    startNow.title = "Start Break Now"
     startNow.action = #selector(startBreak)
     pause.action = #selector(togglePause)
     let durations = NSMenu()
     for minutes in [30, 60, 120] {
-      let entry = NSMenuItem(title: minutes < 60 ? "\(minutes) minutes" : minutes == 60 ? "1 hour" : "\(minutes / 60) hours", action: #selector(pauseForMinutes(_:)), keyEquivalent: "")
+      let entry = NSMenuItem(title: Self.minutes(minutes), action: #selector(pauseForMinutes(_:)), keyEquivalent: "")
       entry.tag = minutes
       entry.target = self
       durations.addItem(entry)
     }
+    durations.autoenablesItems = false
+    pauseDurations = durations.items
     pauseFor.submenu = durations
+    let later = NSMenu()
+    later.autoenablesItems = false
+    for entry in postpones {
+      entry.target = self
+      later.addItem(entry)
+    }
+    postpone.submenu = later
     let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
     settings.target = self
-    let entries: [NSMenuItem] = [countdown, startNow] + postpones + [pause, pauseFor, .separator(), focusTime, upcoming]
+    let entries: [NSMenuItem] = [countdown, startNow, postpone, pause, pauseFor, .separator(), focusTime, upcoming]
     for entry in entries {
       if entry.action != nil { entry.target = self }
       menu.addItem(entry)
@@ -120,7 +152,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     for entry in postpones { entry.isEnabled = timer.canPostpone(at: now) }
     pause.title = userPaused ? "Resume" : "Pause"
     pause.isEnabled = !onBreak
-    pauseFor.isEnabled = !onBreak
+    for entry in pauseDurations { entry.isEnabled = !onBreak }
     focusTime.title = "Current focus time: \(Readout.length(seconds: Int(timer.focusElapsed(at: now))))"
     let kind = timer.upcomingBreak
     upcoming.title = "Upcoming break: \(Readout.name(kind)) · \(Readout.length(seconds: timer.settings.seconds(of: kind)))"

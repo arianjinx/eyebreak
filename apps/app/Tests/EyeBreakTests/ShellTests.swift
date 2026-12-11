@@ -37,14 +37,14 @@ func suite() -> UserDefaults {
     defer { status.menuDidClose(status.menu) }
     let titles = status.menu.items.filter { !$0.isSeparatorItem }.map(\.title)
     let expected = [
-      "Break starts in", "Start break now", "Postpone +1m", "Postpone +5m", "Postpone +15m", "Pause", "Pause for",
+      "Break starts in", "Start Break Now", "Postpone", "Pause", "Pause for",
       "Current focus time:", "Upcoming break: Short · 20 secs", "Settings…", "Start at Login", "About", "Quit",
     ]
     #expect(titles.count == expected.count)
     for (title, prefix) in zip(titles, expected) { #expect(title.hasPrefix(prefix), "\(title) should start with \(prefix)") }
   }
 
-  @Test func pausingTurnsPauseIntoResumeAndAPostponeLimitDisablesPostpone() {
+  @Test func pausingTurnsPauseIntoResumeAndAPostponeLimitDisablesPostpone() throws {
     var rules = Rules.standard
     rules.postponesPerSession = 1
     let host = FakeHost(timer: BreakTimer(settings: Settings(focusSeconds: 1200, shortBreakSeconds: 20, longBreakSeconds: 300, sessionsPerLongBreak: 3, rules: rules), now: .now))
@@ -54,7 +54,9 @@ func suite() -> UserDefaults {
     status.menuWillOpen(status.menu)
     defer { status.menuDidClose(status.menu) }
     #expect(status.menu.items.contains { $0.title == "Resume" })
-    #expect(status.menu.items.filter { $0.title.hasPrefix("Postpone") }.allSatisfy { !$0.isEnabled })
+    let later = try #require(status.menu.items.first { $0.title == "Postpone" }?.submenu)
+    #expect(later.items.map(\.title) == ["1 Minute", "5 Minutes", "15 Minutes"])
+    #expect(later.items.allSatisfy { !$0.isEnabled })
   }
 
   @Test func aTimedPauseSaysWhenItEnds() {

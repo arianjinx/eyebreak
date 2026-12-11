@@ -29,15 +29,15 @@ enum Effects {
     case .breakStarted(let kind):
       play(options.breakStartSound, path: options.breakStartSoundPath)
       shortcut(options.breakStartShortcut)
-      if options.notifyBreakStart { notify("\(Readout.name(kind)) break", "Look at something 20 feet away.") }
+      if options.notifyBreakStart { notify("\(Readout.name(kind)) Break", "Look at something 20 feet away.") }
     case .breakEnded:
       play(options.breakEndSound, path: options.breakEndSoundPath)
       shortcut(options.breakEndShortcut)
-      if options.notifyBreakEnd { notify("Break over", "Back to focus.") }
+      if options.notifyBreakEnd { notify("Break Over", "Back to focus.") }
     case .autoPaused(let reason):
       guard options.alertOnAutoPause else { return }
       NSSound(named: "Tink")?.play()
-      notify("EyeBreak paused", "Paused for \(reason.title).")
+      notify("Timer Paused", "Paused for \(reason.title).")
     }
   }
 
@@ -57,11 +57,17 @@ enum Effects {
     try? process.run()
   }
 
+  /// Asks for permission when a notification setting is turned on, not at the first break.
+  static func askToNotify() {
+    guard Signature.isPackaged else { return }
+    UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+  }
+
   static func notify(_ title: String, _ body: String) {
     guard Signature.isPackaged else { return }
     let center = UNUserNotificationCenter.current()
-    center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
-      guard granted else { return }
+    center.getNotificationSettings { settings in
+      guard settings.authorizationStatus == .authorized else { return }
       let content = UNMutableNotificationContent()
       content.title = title
       content.body = body

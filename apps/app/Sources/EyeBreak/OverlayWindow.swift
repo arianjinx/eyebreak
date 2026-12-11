@@ -9,9 +9,9 @@ final class OverlayWindow: NSWindow {
   private let skipButton = NSButton(title: "Skip", target: nil, action: nil)
   private let lockButton = NSButton(title: "Lock Screen", target: nil, action: nil)
   private let backdrop = NSImageView()
-  private let kindLabel = label(size: 18, weight: .medium, alpha: 0.7)
-  private let clockLabel = label(size: 120, weight: .thin, alpha: 1, monospaced: true)
-  private let hintLabel = label(size: 15, weight: .regular, alpha: 0.5)
+  private let kindLabel = label(size: 18, weight: .medium, alpha: 0.75)
+  private let clockLabel = label(size: 120, weight: .light, alpha: 1, monospaced: true)
+  private let hintLabel = label(size: 15, weight: .regular, alpha: 0.8)
 
   override var canBecomeKey: Bool { true }
   override var canBecomeMain: Bool { true }
@@ -71,21 +71,30 @@ final class OverlayWindow: NSWindow {
     blur.state = .active
     let tint = NSView()
     tint.wantsLayer = true
-    tint.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.6).cgColor
+    tint.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.7).cgColor
     let skip = skipButton
     skip.target = self
     skip.action = #selector(skipPressed)
-    skip.bezelStyle = .rounded
-    skip.setAccessibilityLabel("Skip break")
     lockButton.target = self
     lockButton.action = #selector(lockPressed)
-    lockButton.bezelStyle = .rounded
     lockButton.isHidden = true
+    for button in [skip, lockButton] {
+      button.bezelStyle = .rounded
+      button.controlSize = .large
+      button.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize(for: .large), weight: .regular)
+    }
+    skip.setAccessibilityLabel("Skip break")
+    let widest = NSButton(title: "Skip in 88s", target: nil, action: nil)
+    widest.controlSize = .large
+    widest.font = skip.font
+    skip.widthAnchor.constraint(greaterThanOrEqualToConstant: widest.fittingSize.width).isActive = true
     backdrop.imageScaling = .scaleProportionallyUpOrDown
     backdrop.alphaValue = 0.5
     setAccessibilityLabel("EyeBreak break")
     let buttons = NSStackView(views: [skip, lockButton])
     buttons.spacing = 12
+    buttons.detachesHiddenViews = true
+    buttons.setHuggingPriority(.required, for: .horizontal)
     let stack = NSStackView(views: [kindLabel, clockLabel, hintLabel, buttons])
     stack.orientation = .vertical
     stack.alignment = .centerX

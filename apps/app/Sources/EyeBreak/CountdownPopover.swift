@@ -8,8 +8,8 @@ final class CountdownPopover: NSObject {
   private let status = NSTextField(labelWithString: "")
   private let clock = NSTextField(labelWithString: "")
   private let detail = NSTextField(labelWithString: "")
-  private lazy var startNow = button("Start break now", #selector(startBreak))
-  private lazy var postpone = button("Postpone +5m", #selector(postponeFive))
+  private lazy var startNow = button("Start Break Now", #selector(startBreak))
+  private lazy var postpone = button("Postpone 5 Minutes", #selector(postponeFive))
   private lazy var pause = button("Pause", #selector(togglePause))
   private lazy var skip = button("Skip", #selector(skipBreak))
   private var ticker: Timer?
@@ -50,10 +50,9 @@ final class CountdownPopover: NSObject {
     case .onBreak: status.stringValue = "Break ends in"; onBreak = true
     case .paused: status.stringValue = "Paused"
     }
-    startNow.isEnabled = !onBreak
+    for button in [startNow, postpone, pause] { button.isHidden = onBreak }
     postpone.isEnabled = timer.canPostpone(at: now)
     pause.title = timer.pauseReasons.contains(.user) ? "Resume" : "Pause"
-    pause.isEnabled = !onBreak
     skip.isHidden = !onBreak
     skip.isEnabled = timer.canSkip(at: now)
     if !popover.isShown { ticker?.invalidate(); ticker = nil }
@@ -66,12 +65,13 @@ final class CountdownPopover: NSObject {
     detail.textColor = .secondaryLabelColor
     let row = NSStackView(views: [startNow, postpone, pause, skip])
     row.spacing = 8
+    row.detachesHiddenViews = true
     let stack = NSStackView(views: [status, clock, detail, row])
     stack.orientation = .vertical
     stack.spacing = 8
-    stack.edgeInsets = NSEdgeInsets(top: 16, left: 20, bottom: 16, right: 20)
+    stack.widthAnchor.constraint(greaterThanOrEqualToConstant: 260).isActive = true
     let controller = NSViewController()
-    controller.view = stack
+    controller.view = OptionsPane.inset(stack, NSEdgeInsets(top: 16, left: 20, bottom: 16, right: 20))
     return controller
   }
 

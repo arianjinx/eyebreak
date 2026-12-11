@@ -1,0 +1,5 @@
+{"date":"2026-12-11","rung":"R0","score":"yes","commit":"72114d3","accepted":true,"note":"baseline"}
+{"date":"2026-12-11","rung":"R1","score":"14/16","commit":"72114d3","accepted":true,"note":"baseline; no test for the menu items or the icon keeping its place"}
+{"date":"2026-12-11","rung":"R2","score":"2/2","commit":"72114d3","accepted":true,"note":"baseline on 1 screen"}
+{"date":"2026-12-11","rung":"R3","score":"0.00","commit":"72114d3","accepted":true,"note":"baseline; empty status-item app 0.00"}
+{"date":"2026-12-11","rung":"R4","score":"71.5","commit":"72114d3","accepted":true,"note":"baseline MB; empty status-item app 60.7"}

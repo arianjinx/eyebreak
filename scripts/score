@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+# The meter for GOAL.md. Prints one JSON object with a score and a first_fail for each rung.
+#   scripts/score          R0 and R1, offline, about 10 seconds
+#   scripts/score --app    also R2 to R4: builds dist/EyeBreak.app, launches it twice and covers
+#                          every screen with a break for 3 seconds, so run it only when that is fine
+#   scripts/score --all    lists every failing rule of R1, not only the first
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+app=0 all=0
+for arg in "$@"; do
+  case $arg in
+    --app) app=1 ;;
+    --all) all=1 ;;
+    *) echo "usage: scripts/score [--app] [--all]" >&2; exit 2 ;;
+  esac
+done
+
+tmp=$(mktemp -d)
+pids=()
+cleanup() {
+  for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+
+json_str() { printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"; }
+
+# R0: the gate.
+r0=no r0_fail=""
+if scripts/verify.sh >"$tmp/verify.log" 2>&1; then r0=yes; else r0_fail=$(tail -1 "$tmp/verify.log"); fi
+
+# R1: every rule of the brief has a test, and every test that holds it passes.
+# One rule per line: name|Suite.test Suite.test ...  A rule with no test fails until one is written.
+RULES='
+defaults are 20-20-20|Cycle.defaultsAreTheTwentyTwentyTwentyRule
+every Nth break is long|Cycle.everyThirdBreakIsLongThenTheCountStartsOver
+focus turns into a break and back|Cycle.focusTurnsIntoABreakWhenDue Cycle.aBreakEndsIntoAFreshFocusSession Cycle.aLateTickStartsTheBreakAtThatTick
+durations and N are settings|ChangingSettings.aShorterFocusKeepsTheTimeAlreadySpent ChangingSettings.fewerSessionsMakeTheNextBreakLong ChangingSettings.aRunningBreakKeepsItsLength
+Skip ends the break|Bypass.skipEndsTheBreakAndCountsTheSession Bypass.skipOutsideABreakDoesNothing OverlayInput.theSkipButtonSkips
+Esc pressed twice ends the break|DoubleTapping.twoPressesInsideTheWindowComplete DoubleTapping.aSlowSecondPressStartsOver DoubleTapping.aCompletedDoubleTapNeedsTwoNewPresses OverlayInput.escapeReachesTheOverlayAndOtherKeysDoNot
+Postpone pushes the break back|Bypass.postponePushesTheBreakBackAndKeepsFocusTime Bypass.postponeDuringABreakDoesNothing Pausing.postponeWhilePausedAddsToTheFrozenTime
+Start break now|Bypass.startBreakNowStartsTheUpcomingBreak
+Pause and Resume|Pausing.pauseFreezesTheCountdownAndResumeContinuesIt Pausing.resumingWithoutAPauseDoesNothing
+lock and sleep pause the timer|Pausing.theTimerRunsOnlyWhenEveryReasonIsGone Pausing.waking_doesNotUndoAUserPause Pausing.lockingDuringABreakCountsTheBreakAndPausesTheNextSession
+the title counts down to the next break|Title.showsPausedWhilePaused Words
+idle cost: seconds only in the last minute and in a break|Redraw.minutesRedrawOncePerMinuteOnTheMinute Redraw.theLastMinuteRedrawsEverySecond Redraw.everyTitleChangeLandsOnARedraw Redraw.aBreakRedrawsEverySecond Redraw.aPausedTimerNeverRedraws
+the overlay covers its screen above normal windows|OverlayInput.theOverlayCoversItsScreenAboveNormalWindows
+blink and posture reminders fit between breaks|Planning NudgeTiming ReminderSettingsTests ReminderCardTests ReminderSectionTests
+the menu lists every item of the brief|
+the menu bar icon keeps its place|
+'
+swift test --xunit-output "$tmp/x.xml" >"$tmp/test.log" 2>&1 || true
+results=$(cat "$tmp"/x*.xml 2>/dev/null || true)
+r1_pass=0 r1_total=0 r1_fail="" r1_fails=()
+while IFS='|' read -r name tests; do
+  [ -n "$name" ] || continue
+  r1_total=$((r1_total + 1))
+  why=""
+  if [ -z "$tests" ]; then
+    why="$name: no test holds it"
+  else
+    for t in $tests; do
+      suite=${t%%.*} fn=${t#*.}
+      [ "$fn" = "$t" ] && fn=""
+      # A test passes when its testcase line closes itself; a failure opens it to hold <failure>.
+      lines=$(printf '%s\n' "$results" | grep -E "classname=\"[A-Za-z]+\.$suite\" name=\"$fn[^\"]*\"" || true)
+      if [ -z "$lines" ]; then why="$name: $t did not run"; break; fi
+      if printf '%s\n' "$lines" | grep -qv '/>$'; then why="$name: $t failed"; break; fi
+    done
+  fi
+  if [ -z "$why" ]; then r1_pass=$((r1_pass + 1)); else
+    [ -n "$r1_fail" ] || r1_fail=$why
+    r1_fails+=("$why")
+  fi
+done <<<"$RULES"
+
+out="{\"commit\":\"$(git rev-parse --short HEAD)\""
+out+=",\"R0\":{\"score\":\"$r0\",\"first_fail\":$(json_str "$r0_fail")}"
+out+=",\"R1\":{\"score\":\"$r1_pass/$r1_total\",\"first_fail\":$(json_str "$r1_fail")"
+if [ "$all" = 1 ]; then
+  out+=",\"fails\":["
+  sep=""
+  for f in "${r1_fails[@]+"${r1_fails[@]}"}"; do out+="$sep$(json_str "$f")"; sep=","; done
+  out+="]"
+fi
+out+="}"
+
+if [ "$app" = 1 ]; then
+  scripts/bundle.sh >"$tmp/bundle.log" 2>&1
+  bin=dist/EyeBreak.app/Contents/MacOS/EyeBreak
+  quiet=(-blinkEnabled NO -postureEnabled NO)
+  overlays() { swift scripts/windows.swift "$1" 2>/dev/null | grep -c '^screenSaver' || true; }
+  screens=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSScreen.screens.count')
+
+  # R2: the real app covers every screen during a break, and uncovers them after it.
+  # Focus 3 s, break 3 s: the break runs from about 3 s to 6 s after launch.
+  "$bin" -focusSeconds 3 -breakSeconds 3 -longBreakSeconds 3 "${quiet[@]}" >/dev/null 2>&1 &
+  pid=$!
+  pids+=("$pid")
+  sleep 4.5
+  during=$(overlays "$pid")
+  sleep 3
+  after=$(overlays "$pid")
+  kill "$pid"
+  r2_pass=0 r2_fail=""
+  if [ "$during" = "$screens" ]; then r2_pass=$((r2_pass + 1)); else r2_fail="during a break $during of $screens screens were covered"; fi
+  if [ "$after" = 0 ]; then r2_pass=$((r2_pass + 1)); else [ -n "$r2_fail" ] || r2_fail="after the break $after overlays stayed"; fi
+
+  # R3 and R4: idle cost with the default settings, against an empty AppKit status-item app,
+  # the least any menu bar app can cost on this Mac.
+  floor=.build/floor-status-item
+  if [ ! -x "$floor" ]; then
+    cat >"$tmp/floor.swift" <<'SWIFT'
+import AppKit
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)
+let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+item.button?.title = "20m"
+app.run()
+SWIFT
+    swiftc -O "$tmp/floor.swift" -o "$floor"
+  fi
+  cpu_seconds() { ps -o time= -p "$1" | awk -F: '{ print $1 * 60 + $2 }'; }
+  idle() {
+    "$@" >/dev/null 2>&1 &
+    local pid=$!
+    pids+=("$pid")
+    sleep 5
+    local start
+    start=$(cpu_seconds "$pid")
+    sleep 30
+    printf '%s %s\n' "$(awk -v a="$start" -v b="$(cpu_seconds "$pid")" 'BEGIN { printf "%.2f", b - a }')" \
+      "$(ps -o rss= -p "$pid" | awk '{ printf "%.1f", $1 / 1024 }')"
+    kill "$pid"
+  }
+  read -r cpu mem < <(idle "$bin" "${quiet[@]}")
+  read -r floor_cpu floor_mem < <(idle "$floor")
+
+  out+=",\"R2\":{\"score\":\"$r2_pass/2\",\"screens\":$screens,\"first_fail\":$(json_str "$r2_fail")}"
+  out+=",\"R3\":{\"score\":$cpu,\"unit\":\"CPU seconds in 30 s idle\",\"frontier\":$floor_cpu,\"first_fail\":$(json_str "")}"
+  out+=",\"R4\":{\"score\":$mem,\"unit\":\"MB resident after 35 s idle\",\"frontier\":$floor_mem,\"first_fail\":$(json_str "")}"
+fi
+
+printf '%s}\n' "$out"

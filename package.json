@@ -4,10 +4,12 @@
   "author": "arianjinx (https://arianpradana.me)",
   "private": true,
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
     "start": "swift run EyeBreak",
     "test": "swift test",
     "check": "scripts/verify.sh",
     "bundle": "scripts/bundle.sh",
-    "install:app": "scripts/bundle.sh --install"
+    "install:app": "scripts/bundle.sh --install",
+    "score": "scripts/score"
   }
 }

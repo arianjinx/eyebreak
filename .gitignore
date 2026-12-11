@@ -4,6 +4,10 @@ dist/
 /todo.md
 /.audit/
 /decisions.tsv
+/decision.tsv
 .swiftpm/
 .DS_Store
 /.claude/worktrees/
+.env
+.env.*
+.dev.vars

@@ -12,6 +12,12 @@ while IFS= read -r f; do
   case $(head -1 "$f") in '#!'*sh*) bash -n "$f" || fail "$f does not parse" ;; esac
 done < <(git ls-files .agents .githooks scripts)
 
+# Agent files: CLAUDE.md holds only @AGENTS.md, and each harness runs .agents/setup.
+[ -f CLAUDE.md ] && [ ! -L CLAUDE.md ] && [ "$(cat CLAUDE.md)" = "@AGENTS.md" ] \
+  || fail "CLAUDE.md must be a regular file holding only the line @AGENTS.md"
+grep -q 'bash .agents/setup' .cursor/environment.json || fail ".cursor/environment.json must run bash .agents/setup"
+grep -q '.agents/setup' .claude/settings.json || fail ".claude/settings.json must run .agents/setup on a remote session start"
+
 # Dependencies: none. A third-party package needs a dependency audit rung in scripts/score first.
 if grep -q '\.package(' Package.swift; then
   fail "Package.swift adds a third-party package; add an audit rung to scripts/score before it lands"

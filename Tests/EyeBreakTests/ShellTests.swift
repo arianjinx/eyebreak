@@ -1,0 +1,259 @@
+import AppKit
+import Testing
+import EyeBreakCore
+@testable import EyeBreak
+
+let shellStart = Date(timeIntervalSinceReferenceDate: 0)
+func shellAt(_ seconds: TimeInterval) -> Date { shellStart.addingTimeInterval(seconds) }
+
+final class FakeHost: TimerHost {
+  var timer: BreakTimer
+  var options = Options()
+  var commands: [Command] = []
+  var updates: [Options] = []
+
+  init(timer: BreakTimer = BreakTimer(now: .now)) { self.timer = timer }
+  func send(_ event: Event) { commands.append(.event(event)); timer.handle(event, at: .now) }
+  func run(_ command: Command) { commands.append(command) }
+  func openSettings() { commands.append(.openSettings) }
+  func update(_ options: Options) { updates.append(options); self.options = options }
+}
+
+func suite() -> UserDefaults {
+  let name = "eyebreak-test-\(UUID().uuidString)"
+  let defaults = UserDefaults(suiteName: name)!
+  defaults.removePersistentDomain(forName: name)
+  return defaults
+}
+
+@MainActor
+@Suite struct MenuItems {
+  init() { _ = NSApplication.shared }
+
+  @Test func theMenuListsEveryItemOfTheBriefInOrder() {
+    let host = FakeHost()
+    let status = StatusMenu(host: host)
+    status.menuWillOpen(status.menu)
+    defer { status.menuDidClose(status.menu) }
+    let titles = status.menu.items.filter { !$0.isSeparatorItem }.map(\.title)
+    let expected = [
+      "Break starts in", "Start break now", "Postpone +1m", "Postpone +5m", "Postpone +15m", "Pause", "Pause for",
+      "Current focus time:", "Upcoming break: Short · 20 secs", "Settings…", "Start at Login", "About", "Quit",
+    ]
+    #expect(titles.count == expected.count)
+    for (title, prefix) in zip(titles, expected) { #expect(title.hasPrefix(prefix), "\(title) should start with \(prefix)") }
+  }
+
+  @Test func pausingTurnsPauseIntoResumeAndAPostponeLimitDisablesPostpone() {
+    var rules = Rules.standard
+    rules.postponesPerSession = 1
+    let host = FakeHost(timer: BreakTimer(settings: Settings(focusSeconds: 1200, shortBreakSeconds: 20, longBreakSeconds: 300, sessionsPerLongBreak: 3, rules: rules), now: .now))
+    let status = StatusMenu(host: host)
+    host.send(.postpone(seconds: 60))
+    host.send(.pause(.user))
+    status.menuWillOpen(status.menu)
+    defer { status.menuDidClose(status.menu) }
+    #expect(status.menu.items.contains { $0.title == "Resume" })
+    #expect(status.menu.items.filter { $0.title.hasPrefix("Postpone") }.allSatisfy { !$0.isEnabled })
+  }
+
+  @Test func aTimedPauseSaysWhenItEnds() {
+    let line = StatusMenu.pausedLine([.user], clock: "12:00", deadline: shellAt(1800), at: shellStart)
+    #expect(line == "Paused · 12:00 left · resumes in 30:00")
+    #expect(StatusMenu.pausedLine([.meeting], clock: "05:00", deadline: nil, at: shellStart) == "Paused · 05:00 left · for a call or meeting")
+  }
+}
+
+@MainActor
+@Suite struct MenuBarPlace {
+  init() { _ = NSApplication.shared }
+
+  @Test func theItemIsSavedUnderTheAppIDThatHasASpotInTheSharedOrder() {
+    let status = StatusMenu(host: FakeHost())
+    #expect(status.item.autosaveName == Signature.appID)
+    #expect(Signature.menuBarOrder.contains("eyebreak"))
+    let bundle = try? String(contentsOf: sourceRoot.appendingPathComponent("scripts/bundle.sh"), encoding: .utf8)
+    #expect(bundle?.contains("<string>me.arianpradana.eyebreak</string>") == true)
+  }
+
+  @Test func thePopoverKeepsTheItemVisible() {
+    let status = StatusMenu(host: FakeHost())
+    status.usePopover(true)
+    #expect(status.item.isVisible)
+    #expect(status.item.menu == nil)
+    status.usePopover(false)
+    #expect(status.item.menu === status.menu)
+  }
+
+  @Test func noCodeHidesTheStatusItem() throws {
+    let sources = sourceRoot.appendingPathComponent("Sources/EyeBreak")
+    for file in try FileManager.default.contentsOfDirectory(atPath: sources.path) where file.hasSuffix(".swift") {
+      let text = try String(contentsOf: sources.appendingPathComponent(file), encoding: .utf8)
+      #expect(!text.contains("isVisible = false"), "\(file) hides a window or item; hiding the status item loses its saved spot")
+    }
+  }
+}
+
+let sourceRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+@MainActor
+@Suite struct OptionsStorage {
+  @Test func everyFieldRoundTrips() {
+    let defaults = suite()
+    var options = Options()
+    options.warningSeconds = 15
+    options.skip = .after
+    options.pauseApps = ["com.example.keynote", "com.example.zoom"]
+    options.breakTimes = [12 * 60 + 30]
+    options.escapeAction = .lock
+    options.breakStartSound = .tink
+    options.popover = true
+    OptionsStore.save(options, to: defaults)
+    #expect(OptionsStore.load(defaults) == options)
+  }
+
+  @Test func outOfRangeNumbersClampAndUnknownChoicesKeepTheDefault() {
+    let defaults = suite()
+    defaults.set(500, forKey: "warningSeconds")
+    defaults.set("sideways", forKey: "escapeAction")
+    defaults.set("com.a, com.b,,", forKey: "pauseApps")
+    let options = OptionsStore.load(defaults)
+    #expect(options.warningSeconds == 60)
+    #expect(options.escapeAction == .skip)
+    #expect(options.pauseApps == ["com.a", "com.b"])
+  }
+
+  @Test func everyKeyIsUnique() {
+    let keys = OptionsStore.fields.map(\.key)
+    #expect(Set(keys).count == keys.count)
+  }
+
+  @Test func optionsReachTheTimerRules() {
+    var options = Options()
+    options.skip = .after
+    options.skipAfterSeconds = 7
+    options.postponesPerDay = 3
+    options.cooldownSeconds = 20
+    let rules = options.applied(to: .standard).rules
+    #expect(rules == Rules(skip: .after(seconds: 7), postponesPerSession: nil, postponesPerDay: 3, awayCountsAsBreak: true, cooldownSeconds: 20))
+  }
+}
+
+@MainActor
+@Suite struct SettingsTabs {
+  init() { _ = NSApplication.shared }
+
+  @Test func aCheckboxSavesItsOption() throws {
+    let host = FakeHost()
+    let pane = OptionsPane(rows: OptionTabs.pausing, host: host)
+    let box = try #require(pane.control(titled: "Pause while a video plays") as? NSButton)
+    box.performClick(nil)
+    #expect(host.updates.last?.pauseForVideo == true)
+  }
+
+  @Test func breakTimesParseAndBadOnesDrop() throws {
+    let host = FakeHost()
+    let pane = OptionsPane(rows: OptionTabs.breaks, host: host)
+    let field = try #require(pane.control(titled: "Also break at these times (HH:MM)") as? NSTextField)
+    field.stringValue = "9:05, 15:00, 25:00, noon"
+    pane.changed(field)
+    #expect(host.updates.last?.breakTimes == [545, 900])
+  }
+
+  @Test func everyRowOfEveryTabHasAControl() {
+    let host = FakeHost()
+    for rows in [OptionTabs.breaks, OptionTabs.pausing, OptionTabs.control] {
+      let pane = OptionsPane(rows: rows, host: host)
+      for row in rows { #expect(pane.control(titled: row.title) != nil) }
+    }
+  }
+}
+
+@MainActor
+@Suite struct Outside {
+  @Test(arguments: [
+    ("start break", 0, Command.event(.startBreak)), ("start long break", 0, .event(.startLongBreak)),
+    ("pause", 30, .event(.pauseFor(seconds: 1800))), ("pause", 0, .event(.pause(.user))),
+    ("resume", 0, .event(.resume(.user))), ("postpone", 15, .event(.postpone(seconds: 900))),
+    ("skip break", 0, .event(.skipBreak)), ("start", 0, .start), ("stop", 0, .stop), ("open settings", 0, .openSettings),
+  ])
+  func appleScriptCommandsMapToTheApp(name: String, minutes: Int, expected: Command) {
+    #expect(EyeBreakScriptCommand.command(named: name, minutes: minutes) == expected)
+  }
+
+  @Test func theDictionaryNamesEveryCommand() throws {
+    let sdef = try String(contentsOf: sourceRoot.appendingPathComponent("assets/EyeBreak.sdef"), encoding: .utf8)
+    for name in ["start", "stop", "pause", "resume", "postpone", "start break", "start long break", "skip break", "open settings"] {
+      #expect(sdef.contains("name=\"\(name)\""), "\(name) is missing from EyeBreak.sdef")
+      #expect(EyeBreakScriptCommand.command(named: name, minutes: 1) != nil)
+    }
+  }
+
+  @Test func breaksStartAndEndAndAutomaticPausesAreReported() {
+    var timer = BreakTimer(now: shellStart)
+    let focus = timer
+    timer.handle(.startBreak, at: shellAt(1))
+    #expect(Transition.between(focus, timer) == [.breakStarted(.short)])
+    let onBreak = timer
+    timer.handle(.pause(.meeting), at: shellAt(2))
+    #expect(Transition.between(onBreak, timer) == [.breakEnded, .autoPaused(.meeting)])
+    let paused = timer
+    timer.handle(.pause(.user), at: shellAt(3))
+    #expect(Transition.between(paused, timer) == [])
+  }
+
+  @Test func timeAwayCountsOnlyWhenTheBreakIsDueAndAwayIsLongEnough() {
+    let timer = BreakTimer(now: shellStart)
+    #expect(!AppDelegate.awayCoversBreak(timer, idle: 600, at: shellAt(1199)))
+    #expect(!AppDelegate.awayCoversBreak(timer, idle: 19, at: shellAt(1200)))
+    #expect(AppDelegate.awayCoversBreak(timer, idle: 20, at: shellAt(1200)))
+  }
+
+  @Test func calendarSpansKnowWhenTheyChange() {
+    let spans = CalendarBusy.spans(from: [(shellAt(300), shellAt(600)), (shellAt(100), shellAt(200)), (shellAt(50), shellAt(50))])
+    #expect(!CalendarBusy.isBusy(spans, at: shellAt(99)))
+    #expect(CalendarBusy.isBusy(spans, at: shellAt(100)))
+    #expect(!CalendarBusy.isBusy(spans, at: shellAt(200)))
+    #expect(CalendarBusy.nextChange(spans, after: shellAt(200)) == shellAt(300))
+    #expect(CalendarBusy.nextChange(spans, after: shellAt(600)) == nil)
+  }
+}
+
+@MainActor
+@Suite struct BreakScreen {
+  init() { _ = NSApplication.shared }
+
+  @Test func theFaceCarriesTheMessageSkipWaitAndLock() {
+    var options = Options()
+    options.longBreakMessage = "Stand up."
+    options.escapeAction = .lock
+    var rules = Rules.standard
+    rules.skip = .after(seconds: 10)
+    var timer = BreakTimer(settings: Settings(focusSeconds: 60, shortBreakSeconds: 20, longBreakSeconds: 300, sessionsPerLongBreak: 3, rules: rules), now: shellStart)
+    timer.handle(.startLongBreak, at: shellAt(5))
+    let face = OverlayController.face(timer, options: options, escapePending: true, kind: .long, ends: shellAt(305), at: shellAt(8))
+    #expect(face.message == "Stand up.")
+    #expect(face.skipIn == 7)
+    #expect(face.showsLock)
+    #expect(face.escapeHint.contains("lock"))
+  }
+
+  @Test func skipWaitsAndANeverSkipHidesIt() throws {
+    let window = OverlayWindow(screen: try #require(NSScreen.main))
+    window.show(OverlayWindow.Face(kind: .short, remaining: 20, escapePending: false, skipIn: 3))
+    let skip = try #require(allButtons(window.contentView).first { $0.title.hasPrefix("Skip") })
+    #expect(!skip.isEnabled && skip.title == "Skip in 3s")
+    window.show(OverlayWindow.Face(kind: .short, remaining: 20, escapePending: false, skipIn: nil))
+    #expect(skip.isHidden)
+  }
+
+  @Test func remindersStayOutOfScreenRecordings() {
+    let panel = ReminderPanel(kind: .blink, config: ReminderKind.blink.defaults, visibleFrame: CGRect(x: 0, y: 0, width: 800, height: 600))
+    #expect(panel.sharingType == .none)
+  }
+
+  private func allButtons(_ view: NSView?) -> [NSButton] {
+    guard let view else { return [] }
+    return ((view as? NSButton).map { [$0] } ?? []) + view.subviews.flatMap { allButtons($0) }
+  }
+}

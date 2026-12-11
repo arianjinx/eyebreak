@@ -66,6 +66,7 @@ final class ReminderPanel: NSPanel {
     level = .statusBar
     collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
     hidesOnDeactivate = false
+    sharingType = .none
     appearance = NSAppearance(named: .darkAqua)
     contentView = ReminderPanel.content(kind: kind, size: config.size)
   }
@@ -111,32 +112,72 @@ final class ReminderPanel: NSPanel {
   }
 }
 
-/// Shows reminder cards one per kind. A card fades in, stays, fades out, then its window is released.
+/// A full-screen veil that dims a screen a little while a card shows. It never takes the mouse or keys.
+final class DimPanel: NSPanel {
+  static let alpha: CGFloat = 0.25
+  override var canBecomeKey: Bool { false }
+  override var canBecomeMain: Bool { false }
+
+  init(screen: NSScreen) {
+    super.init(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    title = "EyeBreak dim"
+    isReleasedWhenClosed = false
+    isOpaque = false
+    backgroundColor = .black
+    ignoresMouseEvents = true
+    hasShadow = false
+    level = .floating
+    collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+    hidesOnDeactivate = false
+    sharingType = .none
+    setFrame(screen.frame, display: false)
+  }
+}
+
+/// Shows reminder cards one per kind. A card fades in, stays, fades out, then its windows are released.
 final class ReminderCards {
   static let fadeIn: TimeInterval = 0.25
   static let stay: TimeInterval = 4
   static let fadeOut: TimeInterval = 0.4
 
   private final class Live {
-    let panel: ReminderPanel
+    let panels: [(NSPanel, CGFloat)]
     var timer: Timer?
-    init(panel: ReminderPanel) { self.panel = panel }
+    init(panels: [(NSPanel, CGFloat)]) { self.panels = panels }
   }
 
   private var live: [ReminderKind: Live] = [:]
 
-  /// Shows the card on the screen that holds the mouse. A card of the same kind already up restarts.
-  func show(_ kind: ReminderKind, config: ReminderConfig) {
-    guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main else { return }
+  /// The windows up now, for tests.
+  var panels: [NSPanel] { live.values.flatMap { $0.panels.map(\.0) } }
+
+  /// The screens a card shows on: the one that holds the mouse, or every screen.
+  static func screens(allScreens: Bool) -> [NSScreen] {
+    if allScreens { return NSScreen.screens }
+    let inUse = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
+    return inUse.map { [$0] } ?? []
+  }
+
+  /// A card of the same kind already up restarts.
+  func show(_ kind: ReminderKind, config: ReminderConfig, options: Options) {
+    let screens = Self.screens(allScreens: options.remindersOnAllScreens)
+    guard !screens.isEmpty else { return }
     close(kind)
-    let card = Live(panel: ReminderPanel(kind: kind, config: config, visibleFrame: screen.visibleFrame))
+    var panels: [(NSPanel, CGFloat)] = []
+    for screen in screens {
+      if options.dimDuringReminders { panels.append((DimPanel(screen: screen), DimPanel.alpha)) }
+      panels.append((ReminderPanel(kind: kind, config: config, visibleFrame: screen.visibleFrame), 1))
+    }
+    let card = Live(panels: panels)
     live[kind] = card
-    card.panel.alphaValue = 0
-    card.panel.orderFrontRegardless()
-    fade(card.panel, to: 1, duration: Self.fadeIn)
+    for (panel, alpha) in panels {
+      panel.alphaValue = 0
+      panel.orderFrontRegardless()
+      fade(panel, to: alpha, duration: Self.fadeIn)
+    }
     config.sound.play()
     after(Self.fadeIn + Self.stay, card) { [weak self] in
-      self?.fade(card.panel, to: 0, duration: Self.fadeOut)
+      for (panel, _) in card.panels { self?.fade(panel, to: 0, duration: Self.fadeOut) }
       self?.after(Self.fadeOut, card) { self?.close(kind) }
     }
   }
@@ -148,8 +189,10 @@ final class ReminderCards {
   private func close(_ kind: ReminderKind) {
     guard let card = live.removeValue(forKey: kind) else { return }
     card.timer?.invalidate()
-    card.panel.orderOut(nil)
-    card.panel.close()
+    for (panel, _) in card.panels {
+      panel.orderOut(nil)
+      panel.close()
+    }
   }
 
   private func fade(_ panel: NSPanel, to alpha: CGFloat, duration: TimeInterval) {

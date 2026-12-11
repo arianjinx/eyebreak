@@ -95,6 +95,9 @@ public enum Phase: Equatable, Sendable {
 public enum Event: Equatable, Sendable {
   case tick
   case startBreak
+  case startLongBreak
+  /// A fresh focus session from now, keeping any pause. The break count stays.
+  case restart
   /// A break set for a time of day. It starts only while focus runs.
   case scheduledBreak
   case skipBreak
@@ -209,6 +212,20 @@ public struct BreakTimer: Equatable, Sendable {
     case (.startBreak, _):
       beginBreak(at: now)
 
+    case (.startLongBreak, .onBreak):
+      break
+    case (.startLongBreak, _):
+      beginBreak(.long, at: now)
+
+    case (.restart, .focus), (.restart, .onBreak):
+      deadlines = [:]
+      breakStarted = nil
+      postponesThisSession = 0
+      phase = .focus(due: now.addingTimeInterval(TimeInterval(settings.focusSeconds)), elapsedBefore: 0, since: now)
+    case (.restart, .paused(_, _, let reasons)):
+      postponesThisSession = 0
+      phase = .paused(remaining: TimeInterval(settings.focusSeconds), elapsed: 0, reasons: reasons)
+
     case (.scheduledBreak, .focus):
       beginBreak(at: now)
     case (.scheduledBreak, _):
@@ -292,8 +309,8 @@ public struct BreakTimer: Equatable, Sendable {
     calendar.ordinality(of: .day, in: .era, for: date) ?? 0
   }
 
-  private mutating func beginBreak(at now: Date) {
-    let kind = upcomingBreak
+  private mutating func beginBreak(_ kind: BreakKind? = nil, at now: Date) {
+    let kind = kind ?? upcomingBreak
     deadlines = [:]
     breakStarted = now
     phase = .onBreak(kind, ends: now.addingTimeInterval(TimeInterval(settings.seconds(of: kind))))

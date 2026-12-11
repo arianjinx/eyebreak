@@ -5,6 +5,10 @@ import EyeBreakCore
 final class OverlayWindow: NSWindow {
   var onEscape: (() -> Void)?
   var onSkip: (() -> Void)?
+  var onLock: (() -> Void)?
+  private let skipButton = NSButton(title: "Skip", target: nil, action: nil)
+  private let lockButton = NSButton(title: "Lock Screen", target: nil, action: nil)
+  private let backdrop = NSImageView()
   private let kindLabel = label(size: 18, weight: .medium, alpha: 0.7)
   private let clockLabel = label(size: 120, weight: .thin, alpha: 1, monospaced: true)
   private let hintLabel = label(size: 15, weight: .regular, alpha: 0.5)
@@ -24,10 +28,35 @@ final class OverlayWindow: NSWindow {
     contentView = makeContent()
   }
 
+  /// What the break screen shows this second.
+  struct Face: Equatable {
+    var kind: BreakKind
+    var remaining: TimeInterval
+    var escapePending: Bool
+    var escapeHint = "Press Esc again to skip"
+    var message = ""
+    var skipIn: TimeInterval? = 0
+    var showsLock = false
+    var imagePath = ""
+  }
+
   func show(kind: BreakKind, remaining: TimeInterval, escapePending: Bool) {
-    kindLabel.stringValue = "\(Readout.name(kind)) break"
-    clockLabel.stringValue = Readout.clock(remaining)
-    hintLabel.stringValue = escapePending ? "Press Esc again to skip" : "Look at something 20 feet away."
+    show(Face(kind: kind, remaining: remaining, escapePending: escapePending))
+  }
+
+  func show(_ face: Face) {
+    kindLabel.stringValue = "\(Readout.name(face.kind)) break"
+    clockLabel.stringValue = Readout.clock(face.remaining)
+    let message = face.message.isEmpty ? "Look at something 20 feet away." : face.message
+    hintLabel.stringValue = face.escapePending ? face.escapeHint : message
+    skipButton.isHidden = face.skipIn == nil
+    skipButton.isEnabled = (face.skipIn ?? 0) <= 0
+    skipButton.title = (face.skipIn ?? 0) > 0 ? "Skip in \(Int((face.skipIn ?? 0).rounded(.up)))s" : "Skip"
+    lockButton.isHidden = !face.showsLock
+    if backdrop.toolTip != face.imagePath {
+      backdrop.toolTip = face.imagePath
+      backdrop.image = face.imagePath.isEmpty ? nil : NSImage(contentsOfFile: face.imagePath)
+    }
   }
 
   override func keyDown(with event: NSEvent) {
@@ -42,20 +71,34 @@ final class OverlayWindow: NSWindow {
     let tint = NSView()
     tint.wantsLayer = true
     tint.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.6).cgColor
-    let skip = NSButton(title: "Skip", target: self, action: #selector(skipPressed))
+    let skip = skipButton
+    skip.target = self
+    skip.action = #selector(skipPressed)
     skip.bezelStyle = .rounded
     skip.setAccessibilityLabel("Skip break")
+    lockButton.target = self
+    lockButton.action = #selector(lockPressed)
+    lockButton.bezelStyle = .rounded
+    lockButton.isHidden = true
+    backdrop.imageScaling = .scaleProportionallyUpOrDown
+    backdrop.alphaValue = 0.5
     setAccessibilityLabel("EyeBreak break")
-    let stack = NSStackView(views: [kindLabel, clockLabel, hintLabel, skip])
+    let buttons = NSStackView(views: [skip, lockButton])
+    buttons.spacing = 12
+    let stack = NSStackView(views: [kindLabel, clockLabel, hintLabel, buttons])
     stack.orientation = .vertical
     stack.alignment = .centerX
     stack.spacing = 20
     stack.setCustomSpacing(32, after: hintLabel)
-    for view in [tint, stack] {
+    for view in [backdrop, tint, stack] {
       view.translatesAutoresizingMaskIntoConstraints = false
       blur.addSubview(view)
     }
     NSLayoutConstraint.activate([
+      backdrop.leadingAnchor.constraint(equalTo: blur.leadingAnchor),
+      backdrop.trailingAnchor.constraint(equalTo: blur.trailingAnchor),
+      backdrop.topAnchor.constraint(equalTo: blur.topAnchor),
+      backdrop.bottomAnchor.constraint(equalTo: blur.bottomAnchor),
       tint.leadingAnchor.constraint(equalTo: blur.leadingAnchor),
       tint.trailingAnchor.constraint(equalTo: blur.trailingAnchor),
       tint.topAnchor.constraint(equalTo: blur.topAnchor),
@@ -67,6 +110,7 @@ final class OverlayWindow: NSWindow {
   }
 
   @objc private func skipPressed() { onSkip?() }
+  @objc private func lockPressed() { onLock?() }
 
   private static func label(size: CGFloat, weight: NSFont.Weight, alpha: CGFloat, monospaced: Bool = false) -> NSTextField {
     let field = NSTextField(labelWithString: "")

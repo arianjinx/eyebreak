@@ -14,6 +14,26 @@ cp assets/Assets.car "$app/Contents/Resources/Assets.car"
 cp assets/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 cp "$bin_dir/EyeBreak" "$app/Contents/MacOS/EyeBreak"
 strip -x "$app/Contents/MacOS/EyeBreak"
+cp assets/EyeBreak.sdef "$app/Contents/Resources/EyeBreak.sdef"
+
+# Shortcuts actions and the Focus filter: macOS finds them through Metadata.appintents, which
+# Xcode makes from the compiler's constant values. SwiftPM does not, so this does it by hand.
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+sdk=$(xcrun --show-sdk-path)
+echo '["AppIntent","SetFocusFilterIntent"]' >"$work/protocols.json"
+intents="$PWD/Sources/EyeBreak/Intents.swift"
+xcrun swift-frontend -frontend -typecheck -primary-file "$intents" $(ls "$PWD"/Sources/EyeBreak/*.swift | grep -v "/Intents.swift$") \
+  -I "$bin_dir" -module-name EyeBreak -target arm64-apple-macos14 -sdk "$sdk" -swift-version 6 -default-isolation MainActor \
+  -emit-const-values-path "$work/Intents.swiftconstvalues" -const-gather-protocols-file "$work/protocols.json"
+echo "$intents" >"$work/sources.list"
+echo "$work/Intents.swiftconstvalues" >"$work/values.list"
+xcrun appintentsmetadataprocessor --output "$app/Contents/Resources" \
+  --toolchain-dir "$(dirname "$(dirname "$(dirname "$(xcrun --find swift)")")")" --module-name EyeBreak --sdk-root "$sdk" \
+  --xcode-version "$(xcodebuild -version | awk '/Build version/ { print $3 }')" --platform-family macOS --deployment-target 14.0 \
+  --target-triple arm64-apple-macos14 --source-file-list "$work/sources.list" --swift-const-vals-list "$work/values.list" \
+  --binary-file "$app/Contents/MacOS/EyeBreak" >/dev/null 2>&1
+[ -f "$app/Contents/Resources/Metadata.appintents/extract.actionsdata" ] || { echo "bundle: no App Intents metadata" >&2; exit 1; }
 
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -34,6 +54,9 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSHumanReadableCopyright</key><string>© 2026 Arian Pradana · arianpradana.me</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSAppleScriptEnabled</key><true/>
+  <key>OSAScriptingDefinition</key><string>EyeBreak.sdef</string>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>EyeBreak pauses during events in the calendars you pick.</string>
 </dict>
 </plist>
 PLIST

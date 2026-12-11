@@ -47,14 +47,16 @@ final class SettingsWindowController: NSObject {
   private let window: NSWindow
   private let rows: [SettingRow]
   private let sections: [ReminderSection]
+  let panes: [OptionsPane]
   private let apply: (Settings) -> Void
 
   init(
-    settings: Settings, reminders: [ReminderKind: ReminderConfig], apply: @escaping (Settings) -> Void,
+    settings: Settings, reminders: [ReminderKind: ReminderConfig], host: TimerHost, apply: @escaping (Settings) -> Void,
     applyReminder: @escaping (ReminderKind, ReminderConfig) -> Void,
     preview: @escaping (ReminderKind, ReminderConfig) -> Void
   ) {
     self.apply = apply
+    panes = [OptionTabs.breaks, OptionTabs.pausing, OptionTabs.control].map { OptionsPane(rows: $0, host: host) }
     sections = ReminderKind.allCases.map { kind in
       ReminderSection(
         kind: kind, config: reminders[kind] ?? kind.defaults,
@@ -83,12 +85,29 @@ final class SettingsWindowController: NSObject {
     reminderRow.orientation = .horizontal
     reminderRow.alignment = .top
     reminderRow.spacing = 32
-    let content = NSStackView(views: [grid, NSBox.separator(), reminderRow, Signature.shared.creditButton()])
+    let timerTab = NSStackView(views: [grid, NSBox.separator(), reminderRow])
+    timerTab.orientation = .vertical
+    timerTab.alignment = .leading
+    timerTab.spacing = 16
+    let tabs = NSTabView()
+    for (title, view) in [("Timer", timerTab as NSView), ("Breaks", panes[0].view), ("Pausing", panes[1].view), ("Control", panes[2].view)] {
+      let item = NSTabViewItem(identifier: title)
+      item.label = title
+      let holder = NSStackView(views: [view])
+      holder.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
+      holder.alignment = .top
+      item.view = holder
+      tabs.addTabViewItem(item)
+    }
+    let content = NSStackView(views: [tabs, Signature.shared.creditButton()])
     content.orientation = .vertical
     content.alignment = .leading
-    content.spacing = 16
-    content.edgeInsets = NSEdgeInsets(top: 24, left: 24, bottom: 24, right: 24)
+    content.spacing = 12
+    content.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
     window.contentView = content
+    let fit = [timerTab, panes[0].view, panes[1].view, panes[2].view].map(\.fittingSize)
+    tabs.widthAnchor.constraint(equalToConstant: (fit.map(\.width).max() ?? 400) + 60).isActive = true
+    tabs.heightAnchor.constraint(equalToConstant: (fit.map(\.height).max() ?? 300) + 80).isActive = true
     window.setContentSize(content.fittingSize)
   }
 

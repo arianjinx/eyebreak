@@ -278,3 +278,34 @@ extension Rules {
     #expect(clock.next(timer, reminders: blink, whilePaused: true, at: at(2000)) == nil)
   }
 }
+
+@Suite struct ScriptedControl {
+  @Test func aLongBreakOnDemandResetsTheCount() {
+    var timer = BreakTimer(settings: quick, now: start)
+    _ = runCycle(&timer, from: 0)
+    timer.handle(.startLongBreak, at: at(120))
+    #expect(timer.phase == .onBreak(.long, ends: at(170)))
+    timer.handle(.tick, at: at(170))
+    #expect(timer.sessionsDone == 0)
+  }
+
+  @Test func restartGivesAFullSessionAndKeepsTheCountAndThePause() {
+    var timer = BreakTimer(settings: quick, now: start)
+    _ = runCycle(&timer, from: 0)
+    timer.handle(.restart, at: at(150))
+    #expect(timer.phase == .focus(due: at(250), elapsedBefore: 0, since: at(150)))
+    #expect(timer.sessionsDone == 1)
+    timer.handle(.pauseFor(seconds: 60), at: at(160))
+    timer.handle(.restart, at: at(170))
+    #expect(timer.phase == .paused(remaining: 100, elapsed: 0, reasons: [.user]))
+    #expect(timer.nextDeadline == at(220))
+  }
+
+  @Test func restartDuringABreakEndsItUncounted() {
+    var timer = BreakTimer(settings: quick, now: start)
+    timer.handle(.startBreak, at: at(10))
+    timer.handle(.restart, at: at(12))
+    #expect(timer.phase == .focus(due: at(112), elapsedBefore: 0, since: at(12)))
+    #expect(timer.sessionsDone == 0)
+  }
+}

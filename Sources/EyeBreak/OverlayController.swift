@@ -18,9 +18,17 @@ final class OverlayController: NSObject {
   func sync(timer: BreakTimer, at now: Date = .now) {
     guard case .onBreak(let kind, let ends) = timer.phase else { return tearDown() }
     if windows.isEmpty { build() }
-    let remaining = ends.timeIntervalSince(now)
-    let pending = escapes.isWaiting(at: now)
-    for window in windows { window.show(kind: kind, remaining: remaining, escapePending: pending) }
+    let face = Self.face(timer, options: host.options, escapePending: escapes.isWaiting(at: now), kind: kind, ends: ends, at: now)
+    for window in windows { window.show(face) }
+  }
+
+  static func face(_ timer: BreakTimer, options: Options, escapePending: Bool, kind: BreakKind, ends: Date, at now: Date) -> OverlayWindow.Face {
+    OverlayWindow.Face(
+      kind: kind, remaining: ends.timeIntervalSince(now), escapePending: escapePending,
+      escapeHint: options.escapeAction == .lock ? "Press Esc again to lock the screen" : "Press Esc again to skip",
+      message: kind == .long ? options.longBreakMessage : options.shortBreakMessage,
+      skipIn: timer.skipAvailableAt.map { max(0, $0.timeIntervalSince(now)) },
+      showsLock: options.lockButton, imagePath: options.breakImagePath)
   }
 
   private func build() {
@@ -29,6 +37,7 @@ final class OverlayController: NSObject {
       let window = OverlayWindow(screen: screen)
       window.onEscape = { [weak self] in self?.escape() }
       window.onSkip = { [weak self] in self?.host.send(.skipBreak) }
+      window.onLock = { Effects.lockScreen() }
       return window
     }
     NSApp.activate()
@@ -43,8 +52,9 @@ final class OverlayController: NSObject {
 
   private func escape() {
     let now = Date.now
-    if escapes.press(at: now) {
-      host.send(.skipBreak)
+    let action = host.options.escapeAction
+    if action != .nothing, escapes.press(at: now) {
+      if action == .lock { Effects.lockScreen() } else { host.send(.skipBreak) }
     } else {
       sync(timer: host.timer, at: now)
     }

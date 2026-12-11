@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE dictionary SYSTEM "file://localhost/System/Library/DTDs/sdef.dtd">
+<dictionary title="EyeBreak Terminology">
+  <suite name="EyeBreak Suite" code="EyBr" description="Control the EyeBreak timer.">
+    <command name="start" code="EyBrStrt" description="Start a fresh focus session and end a pause you set."><cocoa class="EyeBreakScriptCommand"/></command>
+    <command name="stop" code="EyBrStop" description="Pause until resume."><cocoa class="EyeBreakScriptCommand"/></command>
+    <command name="pause" code="EyBrPaus" description="Pause, for a number of minutes or until resume.">
+      <cocoa class="EyeBreakScriptCommand"/>
+      <parameter name="for" code="Mins" type="integer" optional="yes" description="Minutes. Leave out to pause until resume."><cocoa key="minutes"/></parameter>
+    </command>
+    <command name="resume" code="EyBrResm" description="End a pause you set."><cocoa class="EyeBreakScriptCommand"/></command>
+    <command name="postpone" code="EyBrPost" description="Push the next break back.">
+      <cocoa class="EyeBreakScriptCommand"/>
+      <parameter name="by" code="Mins" type="integer" optional="yes" description="Minutes, 1 when left out."><cocoa key="minutes"/></parameter>
+    </command>
+    <command name="start break" code="EyBrBrk " description="Start the next break now."><cocoa class="EyeBreakScriptCommand"/></command>
+    <command name="start long break" code="EyBrLong" description="Start a long break now."><cocoa class="EyeBreakScriptCommand"/></command>
+    <command name="skip break" code="EyBrSkip" description="End the running break."><cocoa class="EyeBreakScriptCommand"/></command>
+    <command name="open settings" code="EyBrSett" description="Open the Settings window."><cocoa class="EyeBreakScriptCommand"/></command>
+  </suite>
+</dictionary>

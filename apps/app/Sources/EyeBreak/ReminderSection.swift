@@ -40,14 +40,11 @@ final class ReminderSection: NSObject {
   private func build() {
     let title = NSTextField(labelWithString: heading.title)
     title.font = .boldSystemFont(ofSize: 13)
-    let detail = NSTextField(wrappingLabelWithString: heading.detail)
+    let detail = NSTextField(labelWithString: heading.detail)
     detail.textColor = .secondaryLabelColor
     detail.font = .systemFont(ofSize: 11)
-    detail.preferredMaxLayoutWidth = 260
-    let preview = NSButton(title: "Preview", image: symbol("play.circle"), target: self, action: #selector(previewed))
-    preview.imagePosition = .imageLeading
-    preview.bezelStyle = .rounded
-    preview.controlSize = .small
+    let preview = NSButton(title: "Preview", target: self, action: #selector(previewed))
+    preview.bezelStyle = .push
 
     enabled.target = self
     enabled.action = #selector(changed)
@@ -58,29 +55,30 @@ final class ReminderSection: NSObject {
     for popup in [every, size, sound] {
       popup.target = self
       popup.action = #selector(changed)
-      popup.controlSize = .small
     }
     every.setAccessibilityLabel("\(heading.title) interval")
     size.setAccessibilityLabel("\(heading.title) size")
     sound.setAccessibilityLabel("\(heading.title) sound")
 
     let rows = NSGridView(views: [
-      [label("Enabled"), enabled],
-      [label("Show every"), every],
-      [label("Size"), size],
-      [label("Position"), positionGrid()],
-      [label("Sound"), sound],
+      [label("Enabled:"), enabled],
+      [label("Show every:"), every],
+      [label("Size:"), size],
+      [label("Position:"), positionGrid()],
+      [label("Sound:"), sound],
+      [NSGridCell.emptyContentView, preview],
     ])
     rows.rowSpacing = 8
-    rows.columnSpacing = 10
+    rows.columnSpacing = 8
     rows.column(at: 0).xPlacement = .trailing
     rows.rowAlignment = .firstBaseline
     rows.row(at: 3).yPlacement = .top
 
     view.orientation = .vertical
     view.alignment = .leading
-    view.spacing = 8
-    view.setViews([title, detail, preview, rows], in: .top)
+    view.spacing = 6
+    view.setViews([title, detail, rows], in: .top)
+    view.setCustomSpacing(12, after: detail)
   }
 
   private func minuteTitles() -> [String] { Self.minuteChoices.map { $0 == 1 ? "1 minute" : "\($0) minutes" } }
@@ -90,11 +88,7 @@ final class ReminderSection: NSObject {
     popup.addItems(withTitles: titles)
   }
 
-  private func label(_ text: String) -> NSTextField {
-    let field = NSTextField(labelWithString: text)
-    field.font = .systemFont(ofSize: 12)
-    return field
-  }
+  private func label(_ text: String) -> NSTextField { NSTextField(labelWithString: text) }
 
   private func symbol(_ name: String) -> NSImage {
     NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()

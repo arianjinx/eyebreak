@@ -146,7 +146,7 @@ let sourceRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().del
   @Test func aCheckboxSavesItsOption() throws {
     let host = FakeHost()
     let pane = OptionsPane(rows: OptionTabs.pausing, host: host)
-    let box = try #require(pane.control(titled: "Pause while a video plays") as? NSButton)
+    let box = try #require(pane.control(titled: "While a video plays") as? NSButton)
     box.performClick(nil)
     #expect(host.updates.last?.pauseForVideo == true)
   }
@@ -154,7 +154,7 @@ let sourceRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().del
   @Test func breakTimesParseAndBadOnesDrop() throws {
     let host = FakeHost()
     let pane = OptionsPane(rows: OptionTabs.breaks, host: host)
-    let field = try #require(pane.control(titled: "Also break at these times (HH:MM)") as? NSTextField)
+    let field = try #require(pane.control(titled: "Also break at") as? NSTextField)
     field.stringValue = "9:05, 15:00, 25:00, noon"
     pane.changed(field)
     #expect(host.updates.last?.breakTimes == [545, 900])
@@ -162,7 +162,7 @@ let sourceRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().del
 
   @Test func everyRowOfEveryTabHasAControl() {
     let host = FakeHost()
-    for rows in [OptionTabs.breaks, OptionTabs.pausing, OptionTabs.control] {
+    for rows in [OptionTabs.breaks, OptionTabs.alerts, OptionTabs.pausing, OptionTabs.control] {
       let pane = OptionsPane(rows: rows, host: host)
       for row in rows { #expect(pane.control(titled: row.title) != nil) }
     }

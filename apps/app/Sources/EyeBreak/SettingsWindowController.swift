@@ -1,15 +1,17 @@
 import AppKit
 import EyeBreakCore
 
-/// One settings line: a text field and a stepper that show a value in the unit the label names.
+/// One settings line: a label, then a text field and a stepper with the unit after them.
 final class SettingRow: NSObject {
   let label: NSTextField
+  let unit: NSTextField
   let field = NSTextField()
   let stepper = NSStepper()
   let onChange: () -> Void
 
   init(title: String, unit: String, value: Int, range: ClosedRange<Int>, onChange: @escaping () -> Void) {
-    label = NSTextField(labelWithString: "\(title) (\(unit))")
+    label = NSTextField(labelWithString: "\(title):")
+    self.unit = NSTextField(labelWithString: unit)
     self.onChange = onChange
     super.init()
     stepper.minValue = Double(range.lowerBound)
@@ -28,7 +30,7 @@ final class SettingRow: NSObject {
 
   var value: Int { stepper.integerValue }
 
-  var views: [NSView] { [label, NSStackView(views: [field, stepper])] }
+  var views: [NSView] { [label, NSStackView(views: [field, stepper, unit])] }
 
   @objc private func stepped() {
     field.integerValue = stepper.integerValue
@@ -43,12 +45,17 @@ final class SettingRow: NSObject {
 }
 
 /// The Settings window. Every change is applied at once through `apply`.
-final class SettingsWindowController: NSObject {
+/// Each tab sizes the window to its own content, the way a macOS Settings window does.
+final class SettingsWindowController: NSObject, NSTabViewDelegate {
   private let window: NSWindow
   private let rows: [SettingRow]
   private let sections: [ReminderSection]
   let panes: [OptionsPane]
   private let apply: (Settings) -> Void
+  private let tabs = NSTabView()
+  private var tabHeight = NSLayoutConstraint()
+  /// How much larger the tab view's constrained size is than the page it shows, measured once it is laid out.
+  private var chrome = NSSize.zero
 
   init(
     settings: Settings, reminders: [ReminderKind: ReminderConfig], host: TimerHost, apply: @escaping (Settings) -> Void,
@@ -56,7 +63,7 @@ final class SettingsWindowController: NSObject {
     preview: @escaping (ReminderKind, ReminderConfig) -> Void
   ) {
     self.apply = apply
-    panes = [OptionTabs.breaks, OptionTabs.pausing, OptionTabs.control].map { OptionsPane(rows: $0, host: host) }
+    panes = [OptionTabs.breaks, OptionTabs.alerts, OptionTabs.pausing, OptionTabs.control].map { OptionsPane(rows: $0, host: host) }
     sections = ReminderKind.allCases.map { kind in
       ReminderSection(
         kind: kind, config: reminders[kind] ?? kind.defaults,
@@ -68,47 +75,74 @@ final class SettingsWindowController: NSObject {
       SettingRow(title: "Focus", unit: "minutes", value: settings.focusSeconds / 60, range: 1...180, onChange: forward),
       SettingRow(title: "Short break", unit: "seconds", value: settings.shortBreakSeconds, range: 5...600, onChange: forward),
       SettingRow(title: "Long break", unit: "minutes", value: settings.longBreakSeconds / 60, range: 1...60, onChange: forward),
-      SettingRow(title: "Long break every N sessions", unit: "sessions", value: settings.sessionsPerLongBreak, range: 1...12, onChange: forward),
+      SettingRow(title: "Long break every", unit: "sessions", value: settings.sessionsPerLongBreak, range: 1...12, onChange: forward),
     ]
     window = NSWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 360, height: 180),
+      contentRect: NSRect(x: 0, y: 0, width: 480, height: 300),
       styleMask: [.titled, .closable], backing: .buffered, defer: false)
     super.init()
     notify = { [weak self] in self?.changed() }
     window.title = "EyeBreak Settings"
     window.isReleasedWhenClosed = false
     let grid = NSGridView(views: rows.map(\.views))
-    grid.rowSpacing = 12
-    grid.columnSpacing = 12
+    grid.rowSpacing = 10
+    grid.columnSpacing = 8
+    grid.rowAlignment = .firstBaseline
     grid.column(at: 0).xPlacement = .trailing
     let reminderRow = NSStackView(views: sections.map(\.view))
     reminderRow.orientation = .horizontal
     reminderRow.alignment = .top
-    reminderRow.spacing = 32
-    let timerTab = NSStackView(views: [grid, NSBox.separator(), reminderRow])
+    reminderRow.distribution = .fillEqually
+    reminderRow.spacing = 40
+    let separator = NSBox()
+    separator.boxType = .separator
+    let timerTab = NSStackView(views: [grid, separator, reminderRow])
     timerTab.orientation = .vertical
-    timerTab.alignment = .leading
-    timerTab.spacing = 16
-    let tabs = NSTabView()
-    for (title, view) in [("Timer", timerTab as NSView), ("Breaks", panes[0].view), ("Pausing", panes[1].view), ("Control", panes[2].view)] {
+    timerTab.alignment = .centerX
+    timerTab.spacing = 20
+    separator.widthAnchor.constraint(equalTo: timerTab.widthAnchor).isActive = true
+    let pages: [(String, NSView)] = [
+      ("Timer", timerTab), ("Breaks", panes[0].view), ("Alerts", panes[1].view), ("Pausing", panes[2].view), ("Control", panes[3].view),
+    ]
+    for (title, view) in pages {
       let item = NSTabViewItem(identifier: title)
       item.label = title
       let holder = NSStackView(views: [view])
-      holder.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
-      holder.alignment = .top
+      holder.orientation = .vertical
+      holder.alignment = .centerX
+      holder.edgeInsets = NSEdgeInsets(top: 20, left: 24, bottom: 20, right: 24)
       item.view = holder
       tabs.addTabViewItem(item)
     }
-    let content = NSStackView(views: [tabs, Signature.shared.creditButton()])
+    let credit = Signature.shared.creditButton()
+    let content = NSStackView(views: [tabs, credit])
     content.orientation = .vertical
     content.alignment = .leading
     content.spacing = 12
-    content.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
+    content.edgeInsets = NSEdgeInsets(top: 12, left: 16, bottom: 16, right: 16)
     window.contentView = content
-    let fit = [timerTab, panes[0].view, panes[1].view, panes[2].view].map(\.fittingSize)
-    tabs.widthAnchor.constraint(equalToConstant: (fit.map(\.width).max() ?? 400) + 60).isActive = true
-    tabs.heightAnchor.constraint(equalToConstant: (fit.map(\.height).max() ?? 300) + 80).isActive = true
-    window.setContentSize(content.fittingSize)
+    let tabWidth = tabs.widthAnchor.constraint(equalToConstant: 600)
+    tabHeight = tabs.heightAnchor.constraint(equalToConstant: 600)
+    NSLayoutConstraint.activate([tabWidth, tabHeight])
+    content.layoutSubtreeIfNeeded()
+    if let page = tabs.selectedTabViewItem?.view {
+      let laidOut = tabs.alignmentRect(forFrame: tabs.frame).size
+      chrome = NSSize(width: laidOut.width - page.frame.width, height: laidOut.height - page.frame.height)
+    }
+    tabWidth.constant = (tabs.tabViewItems.compactMap { $0.view?.fittingSize.width }.max() ?? 0) + chrome.width
+    tabs.delegate = self
+    fit(animate: false)
+  }
+
+  func tabView(_ tabView: NSTabView, didSelect tabViewItem: NSTabViewItem?) { fit(animate: window.isVisible) }
+
+  /// Fits the window's height to the chosen tab and keeps its top edge where it was. The width stays the widest tab's.
+  private func fit(animate: Bool) {
+    guard let page = tabs.selectedTabViewItem?.view, let content = window.contentView else { return }
+    tabHeight.constant = page.fittingSize.height + chrome.height
+    var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: content.fittingSize))
+    frame.origin = NSPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
+    window.setFrame(frame, display: true, animate: animate)
   }
 
   func show() {
@@ -124,13 +158,5 @@ final class SettingsWindowController: NSObject {
       shortBreakSeconds: rows[1].value,
       longBreakSeconds: rows[2].value * 60,
       sessionsPerLongBreak: rows[3].value))
-  }
-}
-
-private extension NSBox {
-  static func separator() -> NSBox {
-    let box = NSBox()
-    box.boxType = .separator
-    return box
   }
 }

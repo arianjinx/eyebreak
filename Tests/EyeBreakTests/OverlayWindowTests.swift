@@ -1,6 +1,6 @@
 import AppKit
 import Testing
-@testable import Jeda
+@testable import EyeBreak
 
 @MainActor
 @Suite struct OverlayInput {

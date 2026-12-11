@@ -1,5 +1,5 @@
 import AppKit
-import JedaCore
+import EyeBreakCore
 
 /// Covers every screen while the timer is on a break, and holds no window otherwise.
 final class OverlayController: NSObject {

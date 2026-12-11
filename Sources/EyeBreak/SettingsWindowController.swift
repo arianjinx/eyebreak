@@ -1,5 +1,5 @@
 import AppKit
-import JedaCore
+import EyeBreakCore
 
 /// One settings line: a text field and a stepper that show a value in the unit the label names.
 final class SettingRow: NSObject {
@@ -63,7 +63,7 @@ final class SettingsWindowController: NSObject {
       styleMask: [.titled, .closable], backing: .buffered, defer: false)
     super.init()
     notify = { [weak self] in self?.changed() }
-    window.title = "Jeda Settings"
+    window.title = "EyeBreak Settings"
     window.isReleasedWhenClosed = false
     let grid = NSGridView(views: rows.map(\.views))
     grid.rowSpacing = 12

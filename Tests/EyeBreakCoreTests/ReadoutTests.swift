@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import JedaCore
+@testable import EyeBreakCore
 
 @Suite struct Title {
   @Test(arguments: [

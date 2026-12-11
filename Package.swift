@@ -2,16 +2,16 @@
 import PackageDescription
 
 let package = Package(
-  name: "Jeda",
+  name: "EyeBreak",
   platforms: [.macOS(.v14)],
   targets: [
-    .target(name: "JedaCore"),
+    .target(name: "EyeBreakCore"),
     .executableTarget(
-      name: "Jeda",
-      dependencies: ["JedaCore"],
+      name: "EyeBreak",
+      dependencies: ["EyeBreakCore"],
       swiftSettings: [.defaultIsolation(MainActor.self)]
     ),
-    .testTarget(name: "JedaCoreTests", dependencies: ["JedaCore"]),
-    .testTarget(name: "JedaTests", dependencies: ["Jeda", "JedaCore"]),
+    .testTarget(name: "EyeBreakCoreTests", dependencies: ["EyeBreakCore"]),
+    .testTarget(name: "EyeBreakTests", dependencies: ["EyeBreak", "EyeBreakCore"]),
   ]
 )

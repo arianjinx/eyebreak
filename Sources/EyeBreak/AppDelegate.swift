@@ -1,5 +1,5 @@
 import AppKit
-import JedaCore
+import EyeBreakCore
 
 /// What the menu, overlay and settings window need from the app: read the timer, send it events.
 protocol TimerHost: AnyObject {

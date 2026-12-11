@@ -1,9 +1,9 @@
 {
-  "name": "jeda",
+  "name": "eyebreak",
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "start": "swift run Jeda",
+    "start": "swift run EyeBreak",
     "test": "swift test",
     "check": "scripts/verify.sh",
     "bundle": "scripts/bundle.sh",

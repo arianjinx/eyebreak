@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import JedaCore
+@testable import EyeBreakCore
 
 let start = Date(timeIntervalSinceReferenceDate: 0)
 func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) }

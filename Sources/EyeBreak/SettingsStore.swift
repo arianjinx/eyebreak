@@ -1,5 +1,5 @@
 import Foundation
-import JedaCore
+import EyeBreakCore
 import ServiceManagement
 
 /// Settings in UserDefaults, as seconds. Launch arguments such as `-focusSeconds 5` win through the argument domain.
@@ -37,12 +37,12 @@ enum LoginItem {
 
   /// Adds the packaged app to Login Items once. Runs from `swift run` do nothing.
   static func registerOnFirstRun(_ defaults: UserDefaults = .standard) {
-    guard Bundle.main.bundleIdentifier == "app.jeda", !defaults.bool(forKey: doneKey) else { return }
+    guard Bundle.main.bundleIdentifier == "app.eyebreak", !defaults.bool(forKey: doneKey) else { return }
     do {
       try SMAppService.mainApp.register()
       defaults.set(true, forKey: doneKey)
     } catch {
-      FileHandle.standardError.write(Data("jeda: login item: \(error)\n".utf8))
+      FileHandle.standardError.write(Data("eyebreak: login item: \(error)\n".utf8))
     }
   }
 }

@@ -1,5 +1,5 @@
 import AppKit
-import JedaCore
+import EyeBreakCore
 
 /// The menubar item and its menu. Everything shown comes from the timer it is handed.
 final class StatusMenu: NSObject, NSMenuDelegate {
@@ -45,7 +45,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
   private func configureButton() {
     guard let button = item.button else { return }
-    let image = NSImage(systemSymbolName: "eye", accessibilityDescription: "Jeda")
+    let image = NSImage(systemSymbolName: "eye", accessibilityDescription: "EyeBreak")
     image?.isTemplate = true
     button.image = image
     button.imagePosition = .imageLeading
@@ -63,7 +63,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     startNow.action = #selector(startBreak)
     pause.action = #selector(togglePause)
     let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
-    let quit = NSMenuItem(title: "Quit Jeda", action: #selector(quit), keyEquivalent: "q")
+    let quit = NSMenuItem(title: "Quit EyeBreak", action: #selector(quit), keyEquivalent: "q")
     let entries: [NSMenuItem] =
       [countdown, startNow] + postpones + [pause, .separator(), focusTime, upcoming, .separator(), settings, quit]
     for entry in entries {

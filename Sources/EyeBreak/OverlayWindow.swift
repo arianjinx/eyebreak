@@ -1,5 +1,5 @@
 import AppKit
-import JedaCore
+import EyeBreakCore
 
 /// A borderless window that can take keys, so Esc reaches it.
 final class OverlayWindow: NSWindow {
@@ -14,7 +14,7 @@ final class OverlayWindow: NSWindow {
 
   init(screen: NSScreen) {
     super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
-    title = "Jeda break"
+    title = "EyeBreak break"
     isReleasedWhenClosed = false
     level = .screenSaver
     collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
@@ -45,7 +45,7 @@ final class OverlayWindow: NSWindow {
     let skip = NSButton(title: "Skip", target: self, action: #selector(skipPressed))
     skip.bezelStyle = .rounded
     skip.setAccessibilityLabel("Skip break")
-    setAccessibilityLabel("Jeda break")
+    setAccessibilityLabel("EyeBreak break")
     let stack = NSStackView(views: [kindLabel, clockLabel, hintLabel, skip])
     stack.orientation = .vertical
     stack.alignment = .centerX

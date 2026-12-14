@@ -31,7 +31,7 @@ struct PauseIntent: AppIntent {
   static let title: LocalizedStringResource = "Pause EyeBreak"
   @Parameter(title: "Minutes", description: "0 pauses until Resume.", default: 0) var minutes: Int
   @MainActor func perform() async throws -> some IntentResult {
-    CommandBridge.run?(minutes > 0 ? .event(.pauseFor(seconds: minutes * 60)) : .event(.pause(.user)))
+    CommandBridge.run?(.pause(minutes: minutes))
     return .result()
   }
 }
@@ -45,7 +45,7 @@ struct PostponeIntent: AppIntent {
   static let title: LocalizedStringResource = "Postpone Break"
   @Parameter(title: "Minutes", default: 5) var minutes: Int
   @MainActor func perform() async throws -> some IntentResult {
-    CommandBridge.run?(.event(.postpone(seconds: max(1, minutes) * 60)))
+    CommandBridge.run?(.postpone(minutes: minutes))
     return .result()
   }
 }

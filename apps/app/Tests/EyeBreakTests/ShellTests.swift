@@ -213,6 +213,8 @@ let sourceRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().del
     ("start break", 0, Command.event(.startBreak)), ("start long break", 0, .event(.startLongBreak)),
     ("pause", 30, .event(.pauseFor(seconds: 1800))), ("pause", 0, .event(.pause(.user))),
     ("resume", 0, .event(.resume(.user))), ("postpone", 15, .event(.postpone(seconds: 900))),
+    ("pause", Int.max, .event(.pauseFor(seconds: 86400))), ("pause", -5, .event(.pause(.user))),
+    ("postpone", Int.max, .event(.postpone(seconds: 86400))), ("postpone", Int.min, .event(.postpone(seconds: 60))),
     ("skip break", 0, .event(.skipBreak)), ("start", 0, .start), ("stop", 0, .stop), ("open settings", 0, .openSettings),
   ])
   func appleScriptCommandsMapToTheApp(name: String, minutes: Int, expected: Command) {

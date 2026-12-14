@@ -16,9 +16,9 @@ nonisolated final class EyeBreakScriptCommand: NSScriptCommand {
     switch name {
     case "start": .start
     case "stop": .stop
-    case "pause": minutes > 0 ? .event(.pauseFor(seconds: minutes * 60)) : .event(.pause(.user))
+    case "pause": .pause(minutes: minutes)
     case "resume": .event(.resume(.user))
-    case "postpone": .event(.postpone(seconds: max(1, minutes) * 60))
+    case "postpone": .postpone(minutes: minutes)
     case "start break": .event(.startBreak)
     case "start long break": .event(.startLongBreak)
     case "skip break": .event(.skipBreak)

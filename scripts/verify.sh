@@ -35,6 +35,21 @@ if grep -q '\.package(' apps/app/Package.swift; then
   fail "apps/app/Package.swift adds a third-party package; add an audit rung to scripts/score before it lands"
 fi
 
+# Advisories: no package in a tracked lockfile has a known advisory in OSV.
+# It asks api.osv.dev on every run, so a new advisory fails an unchanged tree.
+locks=$(git ls-files -- '*bun.lock' '*package-lock.json' '*Package.resolved' '*Cargo.lock')
+if ! command -v osv-scanner >/dev/null; then
+  fail "install osv-scanner (https://github.com/google/osv-scanner); run bash .agents/setup"
+else
+  osv_exit=0
+  osv=$(osv-scanner scan source $(printf -- '--lockfile=%s ' $locks) 2>&1) || osv_exit=$?
+  case $osv_exit in
+    0) ;;
+    1) printf '%s\n' "$osv" >&2; fail "a locked package has a known advisory in OSV; bump it, or accept it in an osv-scanner.toml next to its lockfile" ;;
+    *) printf '%s\n' "$osv" | grep -i error >&2 || true; fail "osv-scanner could not check $(echo $locks); it needs api.osv.dev" ;;
+  esac
+fi
+
 if [ "${VERIFY_SKIP_APP:-}" = 1 ]; then
   echo "verify: app not built (needs Mac)"
 else

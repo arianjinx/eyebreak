@@ -51,7 +51,7 @@ bun run bundle    # builds dist/EyeBreak.app
 scripts/score     # the goal's rungs, see GOAL.md
 ```
 
-The gate needs [gitleaks](https://github.com/gitleaks/gitleaks). `bun install` turns on the pre-push hook that runs it.
+The gate needs [gitleaks](https://github.com/gitleaks/gitleaks) and [osv-scanner](https://github.com/google/osv-scanner), which checks `bun.lock` against known advisories at api.osv.dev; `bash .agents/setup` installs both. `bun install` turns on the pre-push hook that runs it.
 
 [Feature gaps](docs/notes/research-2026-12-11-feature-gaps.md) lists the features added on 11 December 2026 and the ones left out, with why.
 

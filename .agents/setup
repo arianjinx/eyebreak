@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Safe to run twice: it turns on the hooks and installs the pinned Bun and gitleaks on any machine.
+# Safe to run twice: it turns on the hooks and installs the pinned Bun, gitleaks and osv-scanner on any machine.
 # EyeBreak is an AppKit app: swift test, the build and scripts/score need a Mac with Swift 6.2 and jq.
 git config core.hooksPath .githooks
 tmp=$(mktemp -d)
@@ -44,6 +44,23 @@ if ! command -v gitleaks >/dev/null; then
     tar -xzf "$tmp/gitleaks.tar.gz" -C "$HOME/.local/bin" gitleaks
     command -v gitleaks >/dev/null || echo "setup: gitleaks is in ~/.local/bin; put that folder on PATH" >&2
   fi
+fi
+
+osv_version=2.7.1
+if ! osv-scanner --version 2>/dev/null | grep -x "osv-scanner version: $osv_version" >/dev/null; then
+  case "$(uname -s)-$(uname -m)" in
+    Darwin-arm64) target=darwin_arm64 sum=b22c02877a811c8f78956e8643efa554932b7378f590d13f8e97d4e9448a29f3 ;;
+    Darwin-x86_64) target=darwin_amd64 sum=b8420d5485ba792626315f1bf9a5a2046e971d38eea75bf9090c38852dbc3b1b ;;
+    Linux-x86_64) target=linux_amd64 sum=fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8 ;;
+    Linux-aarch64) target=linux_arm64 sum=983d22fbad9724514e3fcc6acc83b5fa64c5ffa6b0d9f510028f22c1b223ff81 ;;
+    *) echo "setup: no pinned osv-scanner for $(uname -sm)" >&2 && exit 1 ;;
+  esac
+  curl -fsSL -o "$tmp/osv-scanner" \
+    "https://github.com/google/osv-scanner/releases/download/v$osv_version/osv-scanner_$target"
+  echo "$sum  $tmp/osv-scanner" | sha256 -c --quiet -
+  mkdir -p "$HOME/.local/bin"
+  install -m 755 "$tmp/osv-scanner" "$HOME/.local/bin/osv-scanner"
+  command -v osv-scanner >/dev/null || echo "setup: osv-scanner is in ~/.local/bin; put that folder on PATH" >&2
 fi
 
 PATH="$HOME/.bun/bin:$PATH" bun install --frozen-lockfile

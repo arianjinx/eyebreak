@@ -61,8 +61,16 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-codesign --force --sign - "$app"
+# The hardened runtime stops another process from loading its code into EyeBreak and reading the
+# calendars through EyeBreak's permission. Under it, calendar access needs the entitlement.
+codesign --force --options runtime --entitlements apps/app/assets/EyeBreak.entitlements --sign - "$app"
 codesign --verify --strict "$app"
+signature=$(codesign --display --verbose "$app" 2>&1)
+grep -q '^CodeDirectory .*flags=.*runtime' <<<"$signature" \
+  || { echo "bundle: $app is not signed with the hardened runtime" >&2; exit 1; }
+entitlements=$(codesign --display --entitlements - --xml "$app" 2>/dev/null)
+grep -q 'com.apple.security.personal-information.calendars' <<<"$entitlements" \
+  || { echo "bundle: $app lacks the calendars entitlement, so Pause during calendar events would fail" >&2; exit 1; }
 echo "built $app"
 
 if [ "${1:-}" = "--install" ]; then

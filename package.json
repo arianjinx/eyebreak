@@ -15,7 +15,14 @@
     "check": "scripts/verify.sh",
     "bundle": "scripts/bundle.sh",
     "install:app": "scripts/bundle.sh --install",
-    "score": "scripts/score"
+    "score": "scripts/score",
+    "release": "scripts/release.sh"
   },
-  "trustedDependencies": []
+  "trustedDependencies": [],
+  "description": "macOS menu bar 20-20-20 eye breaks with blink and posture reminders. One native Swift binary.",
+  "license": "MIT",
+  "cask": {
+    "desc": "Reminds you to take 20-20-20 eye breaks",
+    "zap": []
+  }
 }

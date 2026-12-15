@@ -91,17 +91,10 @@ final class Signature: NSObject {
     }
   }
 
+  /// The standard panel only: its copyright line from Info.plist already names the maker and the site.
   @objc private func about() {
-    let center = NSMutableParagraphStyle()
-    center.alignment = .center
-    let font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
-    let credits = NSMutableAttributedString(
-      string: "Made by arianjinx\n",
-      attributes: [.font: font, .foregroundColor: NSColor.labelColor, .paragraphStyle: center])
-    credits.append(NSAttributedString(
-      string: "arianpradana.me", attributes: [.font: font, .link: Self.site, .paragraphStyle: center]))
     NSApp.activate()
-    NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
+    NSApp.orderFrontStandardAboutPanel(options: [:])
   }
 
   @objc private func openSite() { NSWorkspace.shared.open(Self.site) }

@@ -4,7 +4,7 @@
 
 macOS menu bar 20-20-20 eye breaks with blink and posture reminders. One native Swift binary.
 
-![The EyeBreak countdown and its break screen](docs/screenshot.png)
+![EyeBreak's menu bar countdown, its countdown panel and its break screen](docs/screenshot.png)
 
 EyeBreak follows the 20-20-20 rule. After 20 minutes of focus, it covers every screen for a 20-second break, so you look at something about 20 feet away. Every third break is a 5-minute long break. The menu bar shows the time left until the next break, and small cards remind you to blink and to sit up straight in between.
 

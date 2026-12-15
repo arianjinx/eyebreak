@@ -19,8 +19,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
   private var pauseDurations: [NSMenuItem] = []
   private lazy var popover = CountdownPopover(host: host)
   private var popoverOn = false
-  private let focusTime = NSMenuItem()
-  private let upcoming = NSMenuItem()
+  private let detail = NSMenuItem()
   private var refresh: Timer?
 
   init(host: TimerHost) {
@@ -106,8 +105,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     menu.delegate = self
     menu.autoenablesItems = false
     countdown.isEnabled = false
-    focusTime.isEnabled = false
-    upcoming.isEnabled = false
+    detail.isEnabled = false
     startNow.title = "Start Break Now"
     startNow.action = #selector(startBreak)
     pause.action = #selector(togglePause)
@@ -130,7 +128,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     postpone.submenu = later
     let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
     settings.target = self
-    let entries: [NSMenuItem] = [countdown, startNow, postpone, pause, pauseFor, .separator(), focusTime, upcoming]
+    let entries: [NSMenuItem] = [countdown, detail, .separator(), startNow, postpone, pause, pauseFor]
     for entry in entries {
       if entry.action != nil { entry.target = self }
       menu.addItem(entry)
@@ -153,10 +151,16 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     pause.title = userPaused ? "Resume" : "Pause"
     pause.isEnabled = !onBreak
     for entry in pauseDurations { entry.isEnabled = !onBreak }
-    focusTime.title = "Current focus time: \(Readout.length(seconds: Int(timer.focusElapsed(at: now))))"
-    let kind = timer.upcomingBreak
-    upcoming.title = "Upcoming break: \(Readout.name(kind)) · \(Readout.length(seconds: timer.settings.seconds(of: kind)))"
+    detail.title = Self.detailLine(timer, at: now)
     update(timer: timer, at: now)
+  }
+
+  /// The second state line: the next break's kind and length, and the focus time so far outside a break.
+  static func detailLine(_ timer: BreakTimer, at now: Date) -> String {
+    let kind = timer.upcomingBreak
+    let line = "\(Readout.name(kind)) break · \(Readout.length(seconds: timer.settings.seconds(of: kind)))"
+    if case .onBreak = timer.phase { return line }
+    return line + " · focused \(Readout.length(seconds: Int(timer.focusElapsed(at: now))))"
   }
 
   /// "Paused · 12:00 left", with why when the app paused on its own, and how long a timed pause still runs.

@@ -37,8 +37,7 @@ func suite() -> UserDefaults {
     defer { status.menuDidClose(status.menu) }
     let titles = status.menu.items.filter { !$0.isSeparatorItem }.map(\.title)
     let expected = [
-      "Break starts in", "Start Break Now", "Postpone", "Pause", "Pause for",
-      "Current focus time:", "Upcoming break: Short · 20 secs", "Settings…", "Start at Login", "About", "Quit",
+      "Break starts in", "Short break · 20 secs · focused", "Start Break Now", "Postpone", "Pause", "Pause for", "Settings…", "Start at Login", "About", "Quit",
     ]
     #expect(titles.count == expected.count)
     for (title, prefix) in zip(titles, expected) { #expect(title.hasPrefix(prefix), "\(title) should start with \(prefix)") }
@@ -63,6 +62,13 @@ func suite() -> UserDefaults {
     let line = StatusMenu.pausedLine([.user], clock: "12:00", deadline: shellAt(1800), at: shellStart)
     #expect(line == "Paused · 12:00 left · resumes in 30:00")
     #expect(StatusMenu.pausedLine([.meeting], clock: "05:00", deadline: nil, at: shellStart) == "Paused · 05:00 left · for a call or meeting")
+  }
+
+  @Test func theSecondStateLineDropsTheFocusTimeOnABreak() {
+    var timer = BreakTimer(now: shellStart)
+    #expect(StatusMenu.detailLine(timer, at: shellAt(180)) == "Short break · 20 secs · focused 3 mins")
+    timer.handle(.startLongBreak, at: shellAt(180))
+    #expect(StatusMenu.detailLine(timer, at: shellAt(181)) == "Long break · 5 mins")
   }
 }
 

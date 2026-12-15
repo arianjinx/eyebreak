@@ -1,24 +1,93 @@
 {
-  "fill" : { "solid" : "srgb:1.00000,1.00000,1.00000,1.00000" },
-  "fill-specializations" : [
-    { "value" : { "solid" : "srgb:1.00000,1.00000,1.00000,1.00000" } },
-    { "appearance" : "dark", "value" : { "solid" : "srgb:0.00000,0.00000,0.00000,1.00000" } }
-  ],
-  "groups" : [
+  "fill": {
+    "linear-gradient": [
+      "srgb:0.33333,0.68235,0.90980,1.00000",
+      "srgb:0.13725,0.50980,0.72941,1.00000"
+    ],
+    "orientation": {
+      "start": {
+        "x": 0.5,
+        "y": 0
+      },
+      "stop": {
+        "x": 0.5,
+        "y": 1
+      }
+    }
+  },
+  "fill-specializations": [
     {
-      "layers" : [
+      "value": {
+        "linear-gradient": [
+          "srgb:0.33333,0.68235,0.90980,1.00000",
+          "srgb:0.13725,0.50980,0.72941,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1
+          }
+        }
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.17255,0.17255,0.18039,1.00000",
+          "srgb:0.10980,0.10980,0.11765,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1
+          }
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "layers": [
         {
-          "name" : "A",
-          "image-name" : "A.svg",
-          "fill-specializations" : [
-            { "value" : { "solid" : "srgb:0.00000,0.00000,0.00000,1.00000" } },
-            { "appearance" : "dark", "value" : { "solid" : "srgb:1.00000,1.00000,1.00000,1.00000" } }
+          "name": "Symbol",
+          "image-name": "Symbol.png",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.55294,0.80000,0.97647,1.00000"
+              }
+            }
           ]
         }
       ],
-      "shadow" : { "kind" : "none", "opacity" : 0 },
-      "translucency" : { "enabled" : false, "value" : 0 }
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
     }
   ],
-  "supported-platforms" : { "squares" : [ "macOS" ] }
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
 }

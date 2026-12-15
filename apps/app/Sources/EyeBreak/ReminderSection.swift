@@ -95,8 +95,14 @@ final class ReminderSection: NSObject {
 
   private func label(_ text: String) -> NSTextField { NSTextField(labelWithString: text) }
 
-  private func symbol(_ name: String) -> NSImage {
-    NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
+  /// The box glyph at its full grid width, so a cell fills its 24 × 16 pt button.
+  private static func cellImage(filled: Bool) -> NSImage {
+    let image = NSImage(size: NSSize(width: 24, height: 16), flipped: false) { rect in
+      Glyph.box.draw(in: NSRect(x: rect.minX, y: rect.midY - 12, width: 24, height: 24), filled: filled)
+      return true
+    }
+    image.isTemplate = true
+    return image
   }
 
   /// Nine screen-shaped cells inside a frame that reads as a display.
@@ -144,7 +150,7 @@ final class ReminderSection: NSObject {
     sound.selectItem(at: ReminderSound.allCases.firstIndex(of: config.sound) ?? 0)
     for (cell, button) in cellButtons {
       let chosen = cell == config.position
-      button.image = symbol(chosen ? "rectangle.fill" : "rectangle")
+      button.image = Self.cellImage(filled: chosen)
       button.contentTintColor = chosen ? .controlAccentColor : .tertiaryLabelColor
       button.setAccessibilityValue(chosen ? 1 : 0)
     }

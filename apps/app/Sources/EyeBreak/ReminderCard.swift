@@ -2,10 +2,10 @@ import AppKit
 import EyeBreakCore
 
 extension ReminderKind {
-  var symbolName: String {
+  var glyph: Glyph {
     switch self {
-    case .blink: "eye"
-    case .posture: "arrow.up.to.line"
+    case .blink: .eye
+    case .posture: .posture
     }
   }
 
@@ -82,8 +82,7 @@ final class ReminderPanel: NSPanel {
     effect.layer?.masksToBounds = true
 
     let icon = NSImageView()
-    let symbol = NSImage.SymbolConfiguration(pointSize: 28 * scale, weight: .regular)
-    icon.image = NSImage(systemSymbolName: kind.symbolName, accessibilityDescription: nil)?.withSymbolConfiguration(symbol)
+    icon.image = kind.glyph.image(28 * scale)
     icon.contentTintColor = .white
     icon.setContentHuggingPriority(.required, for: .horizontal)
 

@@ -54,13 +54,13 @@ enum SettingsPane: String, CaseIterable {
 
   var title: String { rawValue.capitalized }
 
-  var symbol: String {
+  var glyph: Glyph {
     switch self {
-    case .general: "gearshape"
-    case .breaks: "cup.and.saucer"
-    case .reminders: "eye"
-    case .notifications: "bell.badge"
-    case .pausing: "pause.circle"
+    case .general: .gear
+    case .breaks: .cup
+    case .reminders: .eye
+    case .notifications: .bell
+    case .pausing: .pauseCircle
     }
   }
 }
@@ -178,7 +178,7 @@ final class SettingsWindowController: NSObject, NSTabViewDelegate, NSToolbarDele
     guard let pane = SettingsPane(rawValue: itemIdentifier.rawValue) else { return nil }
     let item = NSToolbarItem(itemIdentifier: itemIdentifier)
     item.label = pane.title
-    item.image = NSImage(systemSymbolName: pane.symbol, accessibilityDescription: pane.title)
+    item.image = pane.glyph.image(18, label: pane.title)
     item.target = self
     item.action = #selector(paneChosen(_:))
     return item

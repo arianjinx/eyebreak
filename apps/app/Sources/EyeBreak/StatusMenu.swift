@@ -29,14 +29,12 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     configureMenu()
   }
 
-  /// A paused timer shows the crossed-out eye with no text; otherwise the eye and the time left.
+  /// A paused timer shows the paused horizon with no text; otherwise the horizon and the time left.
   func update(timer: BreakTimer, at now: Date = .now) {
     guard let button = item.button else { return }
     var paused = false
     if case .paused = timer.phase { paused = true }
-    let image = NSImage(systemSymbolName: paused ? "eye.slash" : "eye", accessibilityDescription: "EyeBreak")
-    image?.isTemplate = true
-    button.image = image
+    button.image = (paused ? Glyph.horizonPaused : Glyph.horizon).image(18, label: "EyeBreak")
     button.title = paused ? "" : " " + Readout.title(timer, at: now)
     button.setAccessibilityValue(Self.spoken(timer, at: now))
     if popoverOn { popover.refresh(at: now) }

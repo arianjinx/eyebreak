@@ -55,8 +55,8 @@ import EyeBreakCore
   }
 
   @Test func soundsAreOnlyPopTinkAndMorse() {
-    let names = Set(ReminderSound.allCases.compactMap(\.systemName))
+    let names = Set(ReminderSound.allCases.compactMap(\.soundName))
     #expect(names == ["Pop", "Tink", "Morse"])
-    #expect(ReminderSound.none.systemName == nil)
+    #expect(ReminderSound.none.soundName == nil)
   }
 }

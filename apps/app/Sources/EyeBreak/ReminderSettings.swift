@@ -46,7 +46,7 @@ enum GridCell: String, CaseIterable {
 enum ReminderSound: String, CaseIterable {
   case none, pop, tink, morse
 
-  var systemName: String? {
+  var soundName: String? {
     switch self {
     case .none: nil
     case .pop: "Pop"
@@ -58,8 +58,8 @@ enum ReminderSound: String, CaseIterable {
   var title: String { rawValue.capitalized }
 
   func play() {
-    guard let systemName else { return }
-    NSSound(named: NSSound.Name(systemName))?.play()
+    guard let soundName else { return }
+    NSSound(named: NSSound.Name(soundName))?.play()
   }
 }
 

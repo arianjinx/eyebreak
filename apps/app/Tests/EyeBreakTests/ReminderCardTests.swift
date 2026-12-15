@@ -49,10 +49,9 @@ import EyeBreakCore
     #expect(panel.title == "EyeBreak \(kind.key)")
   }
 
-  @Test func symbolsExistAndShowNoPeopleOrFaces() {
+  @Test func glyphsShowNoPeopleOrFaces() {
     for kind in ReminderKind.allCases {
-      #expect(NSImage(systemSymbolName: kind.symbolName, accessibilityDescription: nil) != nil)
-      for banned in ["figure", "person", "face"] { #expect(!kind.symbolName.hasPrefix(banned)) }
+      for banned in ["figure", "person", "face"] { #expect(!kind.glyph.rawValue.lowercased().contains(banned)) }
     }
   }
 }

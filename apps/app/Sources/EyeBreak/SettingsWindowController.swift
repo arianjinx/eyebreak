@@ -220,14 +220,18 @@ final class SettingsWindowController: NSObject, NSTabViewDelegate, NSToolbarDele
 
   func close() { window.close() }
 
-  @objc private func confirmReset() {
+  static func resetAlert() -> NSAlert {
     let alert = NSAlert()
     alert.messageText = "Reset all EyeBreak settings?"
     alert.informativeText = "Every setting goes back to its default. Your menu bar spot and Start at Login stay as they are."
     alert.addButton(withTitle: "Reset")
     alert.addButton(withTitle: "Cancel")
     alert.buttons[0].hasDestructiveAction = true
-    alert.beginSheetModal(for: window) { [weak self] response in
+    return alert
+  }
+
+  @objc private func confirmReset() {
+    Self.resetAlert().beginSheetModal(for: window) { [weak self] response in
       if response == .alertFirstButtonReturn { self?.reset() }
     }
   }

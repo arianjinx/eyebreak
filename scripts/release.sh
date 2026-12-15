@@ -5,8 +5,9 @@
 # Signing follows what this Mac holds:
 # - A "Developer ID Application" certificate in the keychain (or DEVELOPER_ID set to its name)
 #   signs the app and the DMG with the hardened runtime and a secure timestamp.
-# - A notarytool keychain profile (NOTARY_PROFILE, default "notary") then notarizes the DMG and
-#   staples the ticket, so Gatekeeper opens it with no warning, even offline.
+# - A notarytool keychain profile (NOTARY_PROFILE, default "notary") then notarizes the app and the
+#   DMG and staples a ticket to each, so Gatekeeper opens both with no warning, even offline and
+#   after the app is copied out of the DMG.
 # Without them the app keeps the ad-hoc signature scripts/bundle.sh gives it, and macOS asks the
 # person to allow it once in System Settings > Privacy & Security.
 #
@@ -34,6 +35,15 @@ cleanup() {
 trap cleanup EXIT
 
 identity=${DEVELOPER_ID:-$(security find-identity -v -p codesigning | awk -F'"' '/Developer ID Application/ { print $2; exit }')}
+profile=${NOTARY_PROFILE:-notary}
+can_notarize=no
+if [ -n "$identity" ]; then
+  if xcrun notarytool history --keychain-profile "$profile" >/dev/null 2>&1; then
+    can_notarize=yes
+  else
+    echo "release: no notarytool profile \"$profile\"; the app and the DMG are signed but not notarized" >&2
+  fi
+fi
 if [ -n "$identity" ]; then
   codesign -d --entitlements - --xml "$app" >"$work/entitlements.plist" 2>/dev/null || true
   sign=(codesign --force --options runtime --timestamp --sign "$identity")
@@ -45,6 +55,12 @@ if [ -n "$identity" ]; then
   fi
 fi
 codesign --verify --strict --deep "$app"
+if [ "$can_notarize" = yes ]; then
+  ditto -c -k --keepParent "$app" "$work/app.zip"
+  xcrun notarytool submit "$work/app.zip" --keychain-profile "$profile" --wait
+  xcrun stapler staple "$app"
+  xcrun stapler validate "$app"
+fi
 
 # dmgbuild writes the window layout into .DS_Store itself, so no Finder window opens and the
 # layout cannot be lost to a race. It runs from a throwaway venv, pinned by hash.
@@ -82,18 +98,13 @@ rm -f "$dmg"
 (cd "$work" && venv/bin/python -I -m dmgbuild -s layout.py -D app="$OLDPWD/$app" "$name" "$OLDPWD/$dmg") >/dev/null
 
 notarized=no
-if [ -n "$identity" ]; then
-  codesign --force --timestamp --sign "$identity" "$dmg"
-  profile=${NOTARY_PROFILE:-notary}
-  if xcrun notarytool history --keychain-profile "$profile" >/dev/null 2>&1; then
-    xcrun notarytool submit "$dmg" --keychain-profile "$profile" --wait
-    xcrun stapler staple "$dmg"
-    xcrun stapler validate "$dmg"
-    spctl --assess --type open --context context:primary-signature --verbose "$dmg"
-    notarized=yes
-  else
-    echo "release: no notarytool profile \"$profile\"; the DMG is signed but not notarized" >&2
-  fi
+[ -z "$identity" ] || codesign --force --timestamp --sign "$identity" "$dmg"
+if [ "$can_notarize" = yes ]; then
+  xcrun notarytool submit "$dmg" --keychain-profile "$profile" --wait
+  xcrun stapler staple "$dmg"
+  xcrun stapler validate "$dmg"
+  spctl --assess --type open --context context:primary-signature --verbose "$dmg"
+  notarized=yes
 fi
 
 mount_point=$(mktemp -d)
@@ -103,6 +114,7 @@ for item in "$name.app" .DS_Store .background.tiff .VolumeIcon.icns; do
   [ -e "$mount_point/$item" ] || { echo "release: the DMG lacks $item" >&2; exit 1; }
 done
 codesign --verify --strict --deep "$mount_point/$name.app"
+[ "$notarized" = no ] || xcrun stapler validate "$mount_point/$name.app"
 hdiutil detach -quiet "$mount_point"
 rmdir "$mount_point"
 mount_point=""

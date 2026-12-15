@@ -128,6 +128,23 @@ let sourceRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().del
     #expect(defaults.bool(forKey: "loginItemConfigured"))
   }
 
+  @Test func aHugeSavedLengthStopsAtTheSettingsMaximumAndAShortOneStays() throws {
+    let name = "eyebreak-test-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    defaults.set(Int.max, forKey: "focusSeconds")
+    defaults.set(Int.max, forKey: "longBreakSeconds")
+    defaults.set(Int.max, forKey: "sessionsPerLongBreak")
+    defaults.set(5, forKey: "breakSeconds")
+
+    let settings = SettingsStore.load(defaults)
+
+    #expect(settings.focusSeconds == 10_800)
+    #expect(settings.longBreakSeconds == 3_600)
+    #expect(settings.sessionsPerLongBreak == 12)
+    #expect(settings.shortBreakSeconds == 5)
+  }
+
   @Test func everyFieldRoundTrips() {
     let defaults = suite()
     var options = Options()

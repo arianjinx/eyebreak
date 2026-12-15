@@ -11,10 +11,10 @@ enum SettingsStore {
   static func load(_ defaults: UserDefaults = .standard) -> Settings {
     let standard = Settings.standard
     return Settings(
-      focusSeconds: positive(defaults, focusKey, standard.focusSeconds),
-      shortBreakSeconds: positive(defaults, breakKey, standard.shortBreakSeconds),
-      longBreakSeconds: positive(defaults, longBreakKey, standard.longBreakSeconds),
-      sessionsPerLongBreak: positive(defaults, sessionsKey, standard.sessionsPerLongBreak)
+      focusSeconds: positive(defaults, focusKey, standard.focusSeconds, upTo: 180 * 60),
+      shortBreakSeconds: positive(defaults, breakKey, standard.shortBreakSeconds, upTo: 600),
+      longBreakSeconds: positive(defaults, longBreakKey, standard.longBreakSeconds, upTo: 60 * 60),
+      sessionsPerLongBreak: positive(defaults, sessionsKey, standard.sessionsPerLongBreak, upTo: 12)
     )
   }
 
@@ -25,9 +25,10 @@ enum SettingsStore {
     defaults.set(settings.sessionsPerLongBreak, forKey: sessionsKey)
   }
 
-  private static func positive(_ defaults: UserDefaults, _ key: String, _ fallback: Int) -> Int {
+  /// The ceilings match the Settings steppers, so a huge value from a launch argument or `defaults write` cannot overflow the countdown.
+  private static func positive(_ defaults: UserDefaults, _ key: String, _ fallback: Int, upTo ceiling: Int) -> Int {
     let value = defaults.integer(forKey: key)
-    return value > 0 ? value : fallback
+    return value > 0 ? min(value, ceiling) : fallback
   }
 }
 

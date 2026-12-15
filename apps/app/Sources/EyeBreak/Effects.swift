@@ -53,7 +53,7 @@ enum Effects {
     guard !name.isEmpty else { return }
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/shortcuts")
-    process.arguments = ["run", name]
+    process.arguments = ["run", "--", name]
     try? process.run()
   }
 

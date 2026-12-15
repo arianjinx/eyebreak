@@ -195,7 +195,7 @@ let sourceRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().del
     let pane = OptionsPane(rows: OptionTabs.pausing, host: host)
     let except = try #require(pane.control(titled: "Except") as? NSTokenField)
     #expect(!except.isEnabled)
-    try #require(pane.control(titled: "During calls (while a microphone is in use)") as? NSButton).performClick(nil)
+    try #require(pane.control(titled: "During calls") as? NSButton).performClick(nil)
     #expect(except.isEnabled)
     let days = try #require(pane.control(titled: "Days") as? NSSegmentedControl)
     let sunday = (0..<7).first { (Calendar.current.firstWeekday - 1 + $0) % 7 + 1 == 1 }!

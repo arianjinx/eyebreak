@@ -159,6 +159,8 @@ final class SettingsWindowController: NSObject, NSTabViewDelegate, NSToolbarDele
     NSLayoutConstraint.activate([tabWidth, tabHeight, margin])
     tabWidth.constant = max(460, tabs.tabViewItems.compactMap { $0.view?.fittingSize.width }.max() ?? 0)
     tabs.delegate = self
+    for pane in panes { pane.onResize = { [weak self] in self?.fit(animate: self?.window.isVisible ?? false) } }
+    NotificationCenter.default.addObserver(self, selector: #selector(becameKey), name: NSWindow.didBecomeKeyNotification, object: window)
     let saved = SettingsPane(rawValue: UserDefaults.standard.string(forKey: Self.paneKey) ?? "") ?? .general
     tabs.selectTabViewItem(withIdentifier: saved.rawValue)
     shown(saved, animate: false)
@@ -181,6 +183,9 @@ final class SettingsWindowController: NSObject, NSTabViewDelegate, NSToolbarDele
     item.action = #selector(paneChosen(_:))
     return item
   }
+
+  /// Coming back from System Settings, a grant may have changed.
+  @objc private func becameKey() { panes.forEach { $0.refreshAccess() } }
 
   @objc private func paneChosen(_ sender: NSToolbarItem) { tabs.selectTabViewItem(withIdentifier: sender.itemIdentifier.rawValue) }
 

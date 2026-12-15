@@ -157,7 +157,7 @@ extension Rules {
     timer.handle(.tick, at: at(100))
     #expect(timer.skipAvailableAt == at(105))
     timer.handle(.skipBreak, at: at(104))
-    #expect(timer.phase == .onBreak(.short, ends: at(110)))
+    #expect(timer.phase == .onBreak(.short, started: at(100), ends: at(110)))
     timer.handle(.skipBreak, at: at(105))
     #expect(timer.phase == .focus(due: at(205), elapsedBefore: 0, since: at(105)))
   }
@@ -167,7 +167,7 @@ extension Rules {
     timer.handle(.startBreak, at: at(10))
     timer.handle(.skipBreak, at: at(19))
     #expect(timer.skipAvailableAt == nil)
-    #expect(timer.phase == .onBreak(.short, ends: at(20)))
+    #expect(timer.phase == .onBreak(.short, started: at(10), ends: at(20)))
   }
 
   @Test func postponesStopAtTheSessionLimitAndComeBackNextSession() {
@@ -217,7 +217,7 @@ extension Rules {
     #expect(timer.pauseReasons == [.user])
     timer.handle(.resume(.user), at: at(30))
     timer.handle(.scheduledBreak, at: at(40))
-    #expect(timer.phase == .onBreak(.short, ends: at(50)))
+    #expect(timer.phase == .onBreak(.short, started: at(40), ends: at(50)))
   }
 
   @Test func theNextTimeIsTodayOrTomorrow() {
@@ -284,7 +284,7 @@ extension Rules {
     var timer = BreakTimer(settings: quick, now: start)
     _ = runCycle(&timer, from: 0)
     timer.handle(.startLongBreak, at: at(120))
-    #expect(timer.phase == .onBreak(.long, ends: at(170)))
+    #expect(timer.phase == .onBreak(.long, started: at(120), ends: at(170)))
     timer.handle(.tick, at: at(170))
     #expect(timer.sessionsDone == 0)
   }

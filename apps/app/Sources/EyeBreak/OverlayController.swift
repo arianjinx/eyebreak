@@ -21,7 +21,7 @@ final class OverlayController: NSObject {
 
   /// Shows, updates or removes the overlay to match the timer's phase.
   func sync(timer: BreakTimer, at now: Date = .now) {
-    guard case .onBreak(let kind, let ends) = timer.phase else { return tearDown() }
+    guard case .onBreak(let kind, _, let ends) = timer.phase else { return tearDown() }
     if windows.isEmpty { build() }
     var face = Self.face(timer, options: host.options, escapePending: escapes.isWaiting(at: now), kind: kind, ends: ends, at: now)
     if stillWorking { face.message = Self.stillWorkingHint }
@@ -78,7 +78,7 @@ final class OverlayController: NSObject {
     for window in windows { window.orderFrontRegardless() }
     (windows.first { $0.screen == NSScreen.main } ?? windows.first)?.makeKey()
     Self.fade(windows, to: 1, duration: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0.15 : 0.25)
-    if case .onBreak(let kind, _) = host.timer.phase {
+    if case .onBreak(let kind, _, _) = host.timer.phase {
       NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
         .announcement: "\(Readout.name(kind)) break", .priority: NSAccessibilityPriorityLevel.high.rawValue,
       ])

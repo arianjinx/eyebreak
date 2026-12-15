@@ -16,7 +16,7 @@ public enum Readout {
     switch timer.phase {
     case .paused:
       return nil
-    case .onBreak(_, let ends):
+    case .onBreak(_, _, let ends):
       return ends.addingTimeInterval(-TimeInterval(seconds - 1))
     case .focus(let due, _, _):
       let nextShown = seconds > 60 ? max(60, ((seconds + 59) / 60 - 1) * 60) : seconds - 1

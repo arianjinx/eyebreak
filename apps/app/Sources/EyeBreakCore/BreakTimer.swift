@@ -88,7 +88,7 @@ public enum PauseReason: Hashable, Sendable, CaseIterable {
 
 public enum Phase: Equatable, Sendable {
   case focus(due: Date, elapsedBefore: TimeInterval, since: Date)
-  case onBreak(BreakKind, ends: Date)
+  case onBreak(BreakKind, started: Date, ends: Date)
   case paused(remaining: TimeInterval, elapsed: TimeInterval, reasons: Set<PauseReason>)
 }
 
@@ -118,8 +118,6 @@ public struct BreakTimer: Equatable, Sendable {
   public private(set) var sessionsDone: Int
   /// Pause reasons that end on their own, and when. Every key is also a reason of the paused phase.
   public private(set) var deadlines: [PauseReason: Date] = [:]
-  /// When the running break began, for the Skip delay.
-  public private(set) var breakStarted: Date?
   public private(set) var postponesThisSession = 0
   public private(set) var postponesToday = 0
   private var postponeDay = 0
@@ -134,7 +132,7 @@ public struct BreakTimer: Equatable, Sendable {
 
   /// The kind of the next break, or of the break running now.
   public var upcomingBreak: BreakKind {
-    if case .onBreak(let kind, _) = phase { return kind }
+    if case .onBreak(let kind, _, _) = phase { return kind }
     return sessionsDone + 1 >= settings.sessionsPerLongBreak ? .long : .short
   }
 
@@ -142,7 +140,7 @@ public struct BreakTimer: Equatable, Sendable {
   public func remaining(at now: Date) -> TimeInterval {
     switch phase {
     case .focus(let due, _, _): max(0, due.timeIntervalSince(now))
-    case .onBreak(_, let ends): max(0, ends.timeIntervalSince(now))
+    case .onBreak(_, _, let ends): max(0, ends.timeIntervalSince(now))
     case .paused(let remaining, _, _): remaining
     }
   }
@@ -173,10 +171,10 @@ public struct BreakTimer: Equatable, Sendable {
 
   /// When Skip works in the running break: now or later, or nil when it never does or no break runs.
   public var skipAvailableAt: Date? {
-    guard case .onBreak = phase, let breakStarted else { return nil }
+    guard case .onBreak(_, let started, _) = phase else { return nil }
     switch settings.rules.skip {
-    case .anytime: return breakStarted
-    case .after(let seconds): return breakStarted.addingTimeInterval(TimeInterval(seconds))
+    case .anytime: return started
+    case .after(let seconds): return started.addingTimeInterval(TimeInterval(seconds))
     case .never: return nil
     }
   }
@@ -195,97 +193,113 @@ public struct BreakTimer: Equatable, Sendable {
   }
 
   public mutating func handle(_ event: Event, at now: Date) {
-    switch (event, phase) {
-    case (.tick, .focus(let due, _, _)) where now >= due:
+    switch event {
+    case .tick:
+      tick(at: now)
+    case .startBreak, .startLongBreak:
+      if case .onBreak = phase { return }
+      beginBreak(event == .startLongBreak ? .long : nil, at: now)
+    case .restart:
+      restart(at: now)
+    case .scheduledBreak:
+      if case .focus = phase { beginBreak(at: now) }
+    case .skipBreak:
+      if canSkip(at: now) { endBreak(at: now) }
+    case .postpone(let seconds):
+      postpone(seconds, at: now)
+    case .pause(let reason):
+      pause(reason, at: now)
+    case .pauseFor(let seconds):
+      pause(.user, at: now)
+      deadlines[.user] = now.addingTimeInterval(TimeInterval(seconds))
+    case .resume(let reason):
+      resume(reason, at: now)
+    case .returned(let away):
+      returned(away: away, at: now)
+    case .updateSettings(let new):
+      apply(new, at: now)
+    }
+  }
+
+  private mutating func tick(at now: Date) {
+    switch phase {
+    case .focus(let due, _, _) where now >= due:
       beginBreak(at: now)
-    case (.tick, .onBreak(_, let ends)) where now >= ends:
+    case .onBreak(_, _, let ends) where now >= ends:
       endBreak(at: now)
-    case (.tick, .paused):
+    case .paused:
       for (reason, deadline) in deadlines.sorted(by: { $0.value < $1.value }) where now >= deadline {
-        handle(.resume(reason), at: now)
+        resume(reason, at: now)
       }
-    case (.tick, _):
+    case .focus, .onBreak:
       break
+    }
+  }
 
-    case (.startBreak, .onBreak):
-      break
-    case (.startBreak, _):
-      beginBreak(at: now)
-
-    case (.startLongBreak, .onBreak):
-      break
-    case (.startLongBreak, _):
-      beginBreak(.long, at: now)
-
-    case (.restart, .focus), (.restart, .onBreak):
+  private mutating func restart(at now: Date) {
+    postponesThisSession = 0
+    switch phase {
+    case .focus, .onBreak:
       deadlines = [:]
-      breakStarted = nil
-      postponesThisSession = 0
       phase = .focus(due: now.addingTimeInterval(TimeInterval(settings.focusSeconds)), elapsedBefore: 0, since: now)
-    case (.restart, .paused(_, _, let reasons)):
-      postponesThisSession = 0
+    case .paused(_, _, let reasons):
       phase = .paused(remaining: TimeInterval(settings.focusSeconds), elapsed: 0, reasons: reasons)
+    }
+  }
 
-    case (.scheduledBreak, .focus):
-      beginBreak(at: now)
-    case (.scheduledBreak, _):
-      break
-
-    case (.skipBreak, .onBreak) where canSkip(at: now):
-      endBreak(at: now)
-    case (.skipBreak, _):
-      break
-
-    case (.postpone, _) where !canPostpone(at: now):
-      break
-    case (.postpone(let seconds), .focus(let due, let before, let since)):
+  private mutating func postpone(_ seconds: Int, at now: Date) {
+    guard canPostpone(at: now) else { return }
+    switch phase {
+    case .focus(let due, let before, let since):
       countPostpone(at: now)
       phase = .focus(due: due.addingTimeInterval(TimeInterval(seconds)), elapsedBefore: before, since: since)
-    case (.postpone(let seconds), .paused(let remaining, let elapsed, let reasons)):
+    case .paused(let remaining, let elapsed, let reasons):
       countPostpone(at: now)
       phase = .paused(remaining: remaining + TimeInterval(seconds), elapsed: elapsed, reasons: reasons)
-    case (.postpone, .onBreak):
+    case .onBreak:
       break
+    }
+  }
 
-    case (.pause(let reason), .focus):
+  private mutating func pause(_ reason: PauseReason, at now: Date) {
+    switch phase {
+    case .focus:
       phase = .paused(remaining: remaining(at: now), elapsed: focusElapsed(at: now), reasons: [reason])
-    case (.pause(let reason), .onBreak):
+    case .onBreak:
       endBreak(at: now)
-      handle(.pause(reason), at: now)
-    case (.pause(let reason), .paused(let remaining, let elapsed, var reasons)):
+      pause(reason, at: now)
+    case .paused(let remaining, let elapsed, var reasons):
       if reason.isAutomatic { drop(.cooldown, from: &reasons) }
       if reason == .user { deadlines[.user] = nil }
       reasons.insert(reason)
       phase = .paused(remaining: remaining, elapsed: elapsed, reasons: reasons)
+    }
+  }
 
-    case (.pauseFor(let seconds), _):
-      handle(.pause(.user), at: now)
-      deadlines[.user] = now.addingTimeInterval(TimeInterval(seconds))
+  private mutating func resume(_ reason: PauseReason, at now: Date) {
+    guard case .paused(let remaining, let elapsed, var reasons) = phase, reasons.contains(reason) else { return }
+    drop(reason, from: &reasons)
+    let cooldown = settings.rules.cooldownSeconds
+    if reason.isAutomatic, cooldown > 0, !reasons.contains(where: \.isAutomatic) {
+      reasons.insert(.cooldown)
+      deadlines[.cooldown] = now.addingTimeInterval(TimeInterval(cooldown))
+    }
+    phase = reasons.isEmpty
+      ? .focus(due: now.addingTimeInterval(remaining), elapsedBefore: elapsed, since: now)
+      : .paused(remaining: remaining, elapsed: elapsed, reasons: reasons)
+  }
 
-    case (.resume(let reason), .paused(let remaining, let elapsed, var reasons)) where reasons.contains(reason):
-      drop(reason, from: &reasons)
-      let cooldown = settings.rules.cooldownSeconds
-      if reason.isAutomatic, cooldown > 0, !reasons.contains(where: \.isAutomatic) {
-        reasons.insert(.cooldown)
-        deadlines[.cooldown] = now.addingTimeInterval(TimeInterval(cooldown))
-      }
-      phase = reasons.isEmpty
-        ? .focus(due: now.addingTimeInterval(remaining), elapsedBefore: elapsed, since: now)
-        : .paused(remaining: remaining, elapsed: elapsed, reasons: reasons)
-    case (.resume, _):
-      break
-
-    case (.returned(let away), .focus) where countsAsBreak(away):
-      endSession(at: now)
+  private mutating func returned(away: TimeInterval, at now: Date) {
+    guard countsAsBreak(away) else { return }
+    switch phase {
+    case .focus:
+      endSession()
       phase = .focus(due: now.addingTimeInterval(TimeInterval(settings.focusSeconds)), elapsedBefore: 0, since: now)
-    case (.returned(let away), .paused(_, _, let reasons)) where countsAsBreak(away):
-      endSession(at: now)
+    case .paused(_, _, let reasons):
+      endSession()
       phase = .paused(remaining: TimeInterval(settings.focusSeconds), elapsed: 0, reasons: reasons)
-    case (.returned, _):
+    case .onBreak:
       break
-
-    case (.updateSettings(let new), _):
-      apply(new, at: now)
     }
   }
 
@@ -312,20 +326,18 @@ public struct BreakTimer: Equatable, Sendable {
   private mutating func beginBreak(_ kind: BreakKind? = nil, at now: Date) {
     let kind = kind ?? upcomingBreak
     deadlines = [:]
-    breakStarted = now
-    phase = .onBreak(kind, ends: now.addingTimeInterval(TimeInterval(settings.seconds(of: kind))))
+    phase = .onBreak(kind, started: now, ends: now.addingTimeInterval(TimeInterval(settings.seconds(of: kind))))
   }
 
   private mutating func endBreak(at now: Date) {
-    endSession(at: now)
+    endSession()
     phase = .focus(due: now.addingTimeInterval(TimeInterval(settings.focusSeconds)), elapsedBefore: 0, since: now)
   }
 
   /// Counts the upcoming or running break as taken.
-  private mutating func endSession(at now: Date) {
+  private mutating func endSession() {
     sessionsDone = upcomingBreak == .long ? 0 : min(sessionsDone + 1, settings.sessionsPerLongBreak - 1)
     postponesThisSession = 0
-    breakStarted = nil
   }
 
   private mutating func apply(_ new: Settings, at now: Date) {

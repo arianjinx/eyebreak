@@ -28,7 +28,7 @@ func runCycle(_ timer: inout BreakTimer, from t: TimeInterval) -> TimeInterval {
     timer.handle(.tick, at: at(99))
     #expect(timer.phase == .focus(due: at(100), elapsedBefore: 0, since: start))
     timer.handle(.tick, at: at(100))
-    #expect(timer.phase == .onBreak(.short, ends: at(110)))
+    #expect(timer.phase == .onBreak(.short, started: at(100), ends: at(110)))
   }
 
   @Test func aBreakEndsIntoAFreshFocusSession() {
@@ -53,7 +53,7 @@ func runCycle(_ timer: inout BreakTimer, from t: TimeInterval) -> TimeInterval {
   @Test func aLateTickStartsTheBreakAtThatTick() {
     var timer = BreakTimer(settings: quick, now: start)
     timer.handle(.tick, at: at(500))
-    #expect(timer.phase == .onBreak(.short, ends: at(510)))
+    #expect(timer.phase == .onBreak(.short, started: at(500), ends: at(510)))
   }
 }
 
@@ -94,9 +94,9 @@ func runCycle(_ timer: inout BreakTimer, from t: TimeInterval) -> TimeInterval {
   @Test func startBreakNowStartsTheUpcomingBreak() {
     var timer = BreakTimer(settings: quick, now: start)
     timer.handle(.startBreak, at: at(30))
-    #expect(timer.phase == .onBreak(.short, ends: at(40)))
+    #expect(timer.phase == .onBreak(.short, started: at(30), ends: at(40)))
     timer.handle(.startBreak, at: at(35))
-    #expect(timer.phase == .onBreak(.short, ends: at(40)))
+    #expect(timer.phase == .onBreak(.short, started: at(30), ends: at(40)))
   }
 }
 
@@ -180,6 +180,6 @@ func runCycle(_ timer: inout BreakTimer, from t: TimeInterval) -> TimeInterval {
     var longer = quick
     longer.shortBreakSeconds = 99
     timer.handle(.updateSettings(longer), at: at(1))
-    #expect(timer.phase == .onBreak(.short, ends: at(10)))
+    #expect(timer.phase == .onBreak(.short, started: start, ends: at(10)))
   }
 }

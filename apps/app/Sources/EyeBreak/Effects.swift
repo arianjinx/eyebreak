@@ -12,7 +12,7 @@ enum Transition: Equatable {
     var changes: [Transition] = []
     switch (before.phase, after.phase) {
     case (.onBreak, .onBreak): break
-    case (_, .onBreak(let kind, _)): changes.append(.breakStarted(kind))
+    case (_, .onBreak(let kind, _, _)): changes.append(.breakStarted(kind))
     case (.onBreak, _): changes.append(.breakEnded)
     default: break
     }

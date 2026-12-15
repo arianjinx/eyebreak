@@ -106,7 +106,7 @@ struct Walk {
   }
 
   func upcoming(_ timer: BreakTimer) -> BreakKind {
-    if case .onBreak(let kind, _) = timer.phase { return kind }
+    if case .onBreak(let kind, _, _) = timer.phase { return kind }
     return breaksSinceLong + 1 >= timer.settings.sessionsPerLongBreak ? .long : .short
   }
 
@@ -191,7 +191,7 @@ struct Walk {
 
     let restarted = event == .restart
     let leftBreak = wasOnBreak && !onBreak
-    if leftBreak, !restarted, case .onBreak(let kind, _) = before.phase { take(kind) }
+    if leftBreak, !restarted, case .onBreak(let kind, _, _) = before.phase { take(kind) }
     if returnedCounted { take(upcoming(before)) }
     expect(timer.sessionsDone < timer.settings.sessionsPerLongBreak, "sessionsDone stays below sessionsPerLongBreak")
     if !onBreak {

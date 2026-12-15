@@ -50,8 +50,8 @@ Sync commit: the last commit that changed this file, `git log -1 --format=%h -- 
 | `BreakTimer.handle(_:at:)`, every `Event` case | `Handle(s, e)`, one `CASE` arm per event |
 | `beginBreak`, `endBreak`, `endSession` | `BeginBreak`, `EndBreak`, `EndSession` |
 | `upcomingBreak`, `countsAsBreak` | `Upcoming`, `CountsAsBreak` |
-| `drop`, the `.pause` and `.resume` arms | `Drop`, `PauseIn`, `Pause`, `Resume` |
-| the `.tick` arm in `.paused` | `ResumeEach` |
+| `drop`, `pause(_:at:)`, `resume(_:at:)` | `Drop`, `PauseIn`, `Pause`, `Resume` |
+| `tick(at:)` in `.paused` | `ResumeEach` |
 | `canPostpone`, `countPostpone`, `day(of:)` | `CanPostpone`, `CountPostpone`, `Today`, `NewDay` |
 | `skipAvailableAt`, `canSkip` | `CanSkip` |
 | `apply(_:at:)` | `Apply` |

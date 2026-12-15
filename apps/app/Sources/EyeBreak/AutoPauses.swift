@@ -109,7 +109,7 @@ final class AutoPauses {
       return
     }
     guard calendarAccess else {
-      events.requestFullAccessToEvents { granted, _ in
+      events.requestFullAccessToEvents { [weak self] granted, _ in
         Task { @MainActor [weak self] in
           guard let self, granted else { return }
           self.calendarAccess = true

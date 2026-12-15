@@ -240,6 +240,12 @@ final class OptionsPane: NSObject, NSTokenFieldDelegate, NSPathControlDelegate {
       grid.addRow(with: row.hasLabel ? [Self.label(row.title), control] : [NSGridCell.emptyContentView, Self.withDetail(row, control)])
       track(row, grid)
     }
+    alignColumns(indented)
+    refreshDependents()
+    refreshAccess()
+  }
+
+  private func alignColumns(_ indented: [(NSGridView, [NSLayoutConstraint])]) {
     for grid in grids {
       grid.column(at: 0).xPlacement = .trailing
     }
@@ -248,8 +254,6 @@ final class OptionsPane: NSObject, NSTokenFieldDelegate, NSPathControlDelegate {
       let inset = Self.indent + Self.labelWidth(grid) + grid.columnSpacing
       for width in widths { width.constant = Self.fieldWidth - inset }
     }
-    refreshDependents()
-    refreshAccess()
   }
 
   /// Remembers a missing-grant row, hidden until `refreshAccess` finds the grant denied.
@@ -365,107 +369,29 @@ final class OptionsPane: NSObject, NSTokenFieldDelegate, NSPathControlDelegate {
       readers[tag] = { $0[keyPath: path] = Self.tokens(field) }
       return field
     case .apps(_, let path):
-      let field = tokenField(options[keyPath: path], "None", tag)
-      appFields.insert(tag)
-      let add = NSButton(title: "Add App…", target: self, action: #selector(addApp(_:)))
-      add.tag = tag
-      add.controlSize = .small
-      add.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-      readers[tag] = { $0[keyPath: path] = Self.tokens(field) }
-      let stack = NSStackView(views: [field, add])
-      stack.orientation = .vertical
-      stack.alignment = .leading
-      stack.spacing = 6
-      return stack
+      return appsControl(options, path, tag)
     case .clockTimes(_, let path):
-      let field = tokenField(options[keyPath: path].map(Self.clock), "12:30, 15:00", tag)
-      readers[tag] = { options in
-        options[keyPath: path] = Self.tokens(field).compactMap(Self.minute).filter { $0 < 1440 }
-        field.objectValue = options[keyPath: path].map(Self.clock)
-      }
-      return field
+      return clockTimesControl(options, path, tag)
     case .weekdays(_, let path):
-      let calendar = Calendar.current
-      let days = (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }
-      let segments = NSSegmentedControl(
-        labels: days.map { calendar.veryShortStandaloneWeekdaySymbols[$0 - 1] }, trackingMode: .selectAny, target: self, action: #selector(changed(_:)))
-      for index in days.indices { segments.setWidth(24, forSegment: index) }
-      for (index, day) in days.enumerated() {
-        segments.setSelected(options[keyPath: path].contains(day), forSegment: index)
-        segments.setToolTip(calendar.weekdaySymbols[day - 1], forSegment: index)
-      }
-      segments.tag = tag
-      readers[tag] = { $0[keyPath: path] = days.indices.filter(segments.isSelected).map { days[$0] }.sorted() }
-      return segments
+      return weekdaysControl(options, path, tag)
     case .hours(_, let start, let end):
-      let from = timePicker(options[keyPath: start], tag)
-      let to = timePicker(min(options[keyPath: end], 1439), tag)
-      from.setAccessibilityLabel("Start")
-      to.setAccessibilityLabel("End")
-      readers[tag] = { options in
-        options[keyPath: start] = Self.minute(of: from.dateValue)
-        options[keyPath: end] = max(1, Self.minute(of: to.dateValue))
-      }
-      let stack = NSStackView(views: [from, NSTextField(labelWithString: "to"), to])
-      stack.spacing = 6
-      return stack
+      return hoursControl(options, start, end, tag)
     case .image(_, let path):
-      let control = NSPathControl()
-      control.pathStyle = .popUp
-      control.isEditable = true
-      control.allowedTypes = [UTType.image.identifier]
-      control.placeholderString = "None"
-      control.url = options[keyPath: path].isEmpty ? nil : URL(fileURLWithPath: options[keyPath: path])
-      control.delegate = self
-      control.tag = tag
-      control.target = self
-      control.action = #selector(changed(_:))
-      readers[tag] = { $0[keyPath: path] = control.url?.path ?? "" }
-      return control
+      return imageControl(options, path, tag)
     case .escape(_, let path):
       let button = popup(EscapeAction.allCases.map(\.title), EscapeAction.allCases.firstIndex(of: options[keyPath: path]) ?? 0, tag)
       readers[tag] = { $0[keyPath: path] = EscapeAction.allCases[button.indexOfSelectedItem] }
       return button
     case .skip(_, let path, let wait):
-      let button = popup(SkipChoice.allCases.map(\.title), SkipChoice.allCases.firstIndex(of: options[keyPath: path]) ?? 0, tag)
-      let (seconds, value) = number(options[keyPath: wait], range: 1...300, unit: "seconds", zero: nil, tag: tag)
-      seconds.setAccessibilityLabel("Skip wait")
-      readers[tag] = { options in
-        options[keyPath: path] = SkipChoice.allCases[button.indexOfSelectedItem]
-        options[keyPath: wait] = value()
-      }
-      let refresh = { seconds.isHidden = SkipChoice.allCases[button.indexOfSelectedItem] != .after }
-      refreshers.append(refresh)
-      refresh()
-      let stack = NSStackView(views: [button, seconds])
-      stack.spacing = 8
-      return stack
+      return skipControl(options, path, wait, tag)
     case .sound(_, let path, let file):
-      let button = NSPopUpButton()
-      button.tag = tag
-      button.target = self
-      button.action = #selector(soundChosen(_:))
-      fillSound(button, options[keyPath: path], options[keyPath: file])
-      readers[tag] = { options in
-        guard let item = button.selectedItem, let sound = BreakSound(rawValue: item.representedObject as? String ?? "") else { return }
-        options[keyPath: path] = sound
-        if sound == .file, let chosen = item.toolTip { options[keyPath: file] = chosen }
-      }
-      return button
+      return soundControl(options, path, file, tag)
     case .view(_, let view):
       return view
     case .note(let text):
       return Self.secondary(text)
     case .access(let access):
-      let open = NSButton(title: "Open System Settings", target: self, action: #selector(openPane(_:)))
-      open.controlSize = .small
-      open.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-      open.tag = tag
-      let line = NSStackView(views: [Self.secondary(access.missing), open])
-      line.orientation = .vertical
-      line.alignment = .leading
-      line.spacing = 6
-      return Self.underTitle(line)
+      return accessControl(access, tag)
     case .section(let text):
       let label = NSTextField(labelWithString: text)
       label.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
@@ -473,6 +399,116 @@ final class OptionsPane: NSObject, NSTokenFieldDelegate, NSPathControlDelegate {
     case .under(_, let inner):
       return makeControl(inner, tag: tag)
     }
+  }
+
+  private func appsControl(_ options: Options, _ path: WritableKeyPath<Options, [String]>, _ tag: Int) -> NSView {
+    let field = tokenField(options[keyPath: path], "None", tag)
+    appFields.insert(tag)
+    let add = NSButton(title: "Add App…", target: self, action: #selector(addApp(_:)))
+    add.tag = tag
+    add.controlSize = .small
+    add.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+    readers[tag] = { $0[keyPath: path] = Self.tokens(field) }
+    let stack = NSStackView(views: [field, add])
+    stack.orientation = .vertical
+    stack.alignment = .leading
+    stack.spacing = 6
+    return stack
+  }
+
+  private func clockTimesControl(_ options: Options, _ path: WritableKeyPath<Options, [Int]>, _ tag: Int) -> NSView {
+    let field = tokenField(options[keyPath: path].map(Self.clock), "12:30, 15:00", tag)
+    readers[tag] = { options in
+      options[keyPath: path] = Self.tokens(field).compactMap(Self.minute).filter { $0 < 1440 }
+      field.objectValue = options[keyPath: path].map(Self.clock)
+    }
+    return field
+  }
+
+  private func weekdaysControl(_ options: Options, _ path: WritableKeyPath<Options, [Int]>, _ tag: Int) -> NSView {
+    let calendar = Calendar.current
+    let days = (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }
+    let segments = NSSegmentedControl(
+      labels: days.map { calendar.veryShortStandaloneWeekdaySymbols[$0 - 1] }, trackingMode: .selectAny, target: self, action: #selector(changed(_:)))
+    for index in days.indices { segments.setWidth(24, forSegment: index) }
+    for (index, day) in days.enumerated() {
+      segments.setSelected(options[keyPath: path].contains(day), forSegment: index)
+      segments.setToolTip(calendar.weekdaySymbols[day - 1], forSegment: index)
+    }
+    segments.tag = tag
+    readers[tag] = { $0[keyPath: path] = days.indices.filter(segments.isSelected).map { days[$0] }.sorted() }
+    return segments
+  }
+
+  private func hoursControl(_ options: Options, _ start: WritableKeyPath<Options, Int>, _ end: WritableKeyPath<Options, Int>, _ tag: Int) -> NSView {
+    let from = timePicker(options[keyPath: start], tag)
+    let to = timePicker(min(options[keyPath: end], 1439), tag)
+    from.setAccessibilityLabel("Start")
+    to.setAccessibilityLabel("End")
+    readers[tag] = { options in
+      options[keyPath: start] = Self.minute(of: from.dateValue)
+      options[keyPath: end] = max(1, Self.minute(of: to.dateValue))
+    }
+    let stack = NSStackView(views: [from, NSTextField(labelWithString: "to"), to])
+    stack.spacing = 6
+    return stack
+  }
+
+  private func imageControl(_ options: Options, _ path: WritableKeyPath<Options, String>, _ tag: Int) -> NSView {
+    let control = NSPathControl()
+    control.pathStyle = .popUp
+    control.isEditable = true
+    control.allowedTypes = [UTType.image.identifier]
+    control.placeholderString = "None"
+    control.url = options[keyPath: path].isEmpty ? nil : URL(fileURLWithPath: options[keyPath: path])
+    control.delegate = self
+    control.tag = tag
+    control.target = self
+    control.action = #selector(changed(_:))
+    readers[tag] = { $0[keyPath: path] = control.url?.path ?? "" }
+    return control
+  }
+
+  private func skipControl(_ options: Options, _ path: WritableKeyPath<Options, SkipChoice>, _ wait: WritableKeyPath<Options, Int>, _ tag: Int) -> NSView {
+    let button = popup(SkipChoice.allCases.map(\.title), SkipChoice.allCases.firstIndex(of: options[keyPath: path]) ?? 0, tag)
+    let (seconds, value) = number(options[keyPath: wait], range: 1...300, unit: "seconds", zero: nil, tag: tag)
+    seconds.setAccessibilityLabel("Skip wait")
+    readers[tag] = { options in
+      options[keyPath: path] = SkipChoice.allCases[button.indexOfSelectedItem]
+      options[keyPath: wait] = value()
+    }
+    let refresh = { seconds.isHidden = SkipChoice.allCases[button.indexOfSelectedItem] != .after }
+    refreshers.append(refresh)
+    refresh()
+    let stack = NSStackView(views: [button, seconds])
+    stack.spacing = 8
+    return stack
+  }
+
+  private func soundControl(_ options: Options, _ path: WritableKeyPath<Options, BreakSound>, _ file: WritableKeyPath<Options, String>, _ tag: Int) -> NSView {
+    let button = NSPopUpButton()
+    button.tag = tag
+    button.target = self
+    button.action = #selector(soundChosen(_:))
+    fillSound(button, options[keyPath: path], options[keyPath: file])
+    readers[tag] = { options in
+      guard let item = button.selectedItem, let sound = BreakSound(rawValue: item.representedObject as? String ?? "") else { return }
+      options[keyPath: path] = sound
+      if sound == .file, let chosen = item.toolTip { options[keyPath: file] = chosen }
+    }
+    return button
+  }
+
+  private func accessControl(_ access: Access, _ tag: Int) -> NSView {
+    let open = NSButton(title: "Open System Settings", target: self, action: #selector(openPane(_:)))
+    open.controlSize = .small
+    open.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+    open.tag = tag
+    let line = NSStackView(views: [Self.secondary(access.missing), open])
+    line.orientation = .vertical
+    line.alignment = .leading
+    line.spacing = 6
+    return Self.underTitle(line)
   }
 
   /// A number field with a stepper and its unit. `zero` names what 0 means, such as "No limit".

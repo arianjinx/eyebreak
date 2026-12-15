@@ -26,7 +26,6 @@ enum Command: Equatable, Sendable {
 }
 
 /// The one door into the app for code that runs outside its menus. The app sets `run` at launch.
-@MainActor
 enum CommandBridge {
   static var run: ((Command) -> Void)?
 }

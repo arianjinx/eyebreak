@@ -115,16 +115,35 @@ struct Walk {
   }
 
   mutating func check(_ before: BreakTimer, _ event: Event) {
-    let reasons = timer.pauseReasons
     let wasOnBreak = isOnBreak(before)
     let onBreak = isOnBreak(timer)
+    checkPauseShape(onBreak: onBreak)
+    checkCooldown(before)
+    checkUserPause(before, event)
+    checkEvent(before, event, wasOnBreak: wasOnBreak, onBreak: onBreak)
+    let returnedCounted = checkReturned(before, event, wasOnBreak: wasOnBreak)
+    let restarted = event == .restart
+    let leftBreak = wasOnBreak && !onBreak
+    checkSessionCount(before, leftBreak: leftBreak && !restarted, returnedCounted: returnedCounted, onBreak: onBreak)
+    checkPostpone(before, event, wasOnBreak: wasOnBreak)
+    checkElapsed(newSession: leftBreak || restarted || returnedCounted, onBreak: onBreak)
+    if !wasOnBreak, onBreak { breakBegan = now }
+    expect(timer.remaining(at: now) >= 0, "remaining is never negative")
+    expect(timer.remaining(at: now.addingTimeInterval(100_000)) >= 0, "remaining is never negative, even long after")
+    checkTimedPauseEnds()
+  }
 
+  mutating func checkPauseShape(onBreak: Bool) {
+    let reasons = timer.pauseReasons
     if case .paused(_, _, let held) = timer.phase { expect(!held.isEmpty, "a paused timer holds at least one reason") }
     expect(Set(timer.deadlines.keys).isSubset(of: reasons), "every deadline belongs to a current pause reason")
     if onBreak {
       expect(reasons.isEmpty && timer.deadlines.isEmpty, "no pause reason or deadline survives into a break")
     }
+  }
 
+  mutating func checkCooldown(_ before: BreakTimer) {
+    let reasons = timer.pauseReasons
     let hadAutomatic = before.pauseReasons.contains(where: \.isAutomatic)
     let hasAutomatic = reasons.contains(where: \.isAutomatic)
     if reasons.isEmpty || hasAutomatic {
@@ -137,33 +156,32 @@ struct Walk {
       expect(automaticEnded && !hasAutomatic, "a cooldown holds only after the last automatic pause ended")
       expect(timer.deadlines[.cooldown] != nil, "a cooldown always has a deadline")
     }
+  }
 
-    if before.pauseReasons.contains(.user), !reasons.contains(.user) {
-      let byUser: Bool
-      switch event {
-      case .resume(.user), .startBreak, .startLongBreak: byUser = true
-      case .tick: byUser = before.deadlines[.user].map { now >= $0 } ?? false
-      default: byUser = false
-      }
-      if case .tick = event { seen.insert("user deadline") }
-      expect(byUser, "a user pause ends only by the user or its own deadline, never by a lock, sleep or automatic resume")
+  mutating func checkUserPause(_ before: BreakTimer, _ event: Event) {
+    guard before.pauseReasons.contains(.user), !timer.pauseReasons.contains(.user) else { return }
+    let byUser: Bool
+    switch event {
+    case .resume(.user), .startBreak, .startLongBreak: byUser = true
+    case .tick: byUser = before.deadlines[.user].map { now >= $0 } ?? false
+    default: byUser = false
     }
+    if case .tick = event { seen.insert("user deadline") }
+    expect(byUser, "a user pause ends only by the user or its own deadline, never by a lock, sleep or automatic resume")
+  }
 
+  mutating func checkEvent(_ before: BreakTimer, _ event: Event, wasOnBreak: Bool, onBreak: Bool) {
     switch event {
     case .pause(let reason):
-      expect(reasons.contains(reason), "a pause holds its reason, and ends a running break")
+      expect(timer.pauseReasons.contains(reason), "a pause holds its reason, and ends a running break")
     case .pauseFor(let seconds):
-      expect(reasons.contains(.user), "a timed pause holds the user reason")
+      expect(timer.pauseReasons.contains(.user), "a timed pause holds the user reason")
       expect(timer.deadlines[.user] == now.addingTimeInterval(TimeInterval(seconds)), "a timed pause ends at now plus its seconds")
     case .scheduledBreak:
       let focused: Bool
       if case .focus = before.phase { focused = true } else { focused = false }
       expect(onBreak == (focused || wasOnBreak), "a scheduled break starts only while focus runs")
-    default:
-      break
-    }
-
-    if case .skipBreak = event, wasOnBreak {
+    case .skipBreak where wasOnBreak:
       let allowed: Bool
       switch before.settings.rules.skip {
       case .anytime: allowed = true
@@ -172,49 +190,53 @@ struct Walk {
       }
       seen.insert(allowed ? "skip allowed" : "skip refused")
       expect(onBreak != allowed, "Skip ends a break exactly when the skip rule allows it")
+    default:
+      break
     }
+  }
 
-    var returnedCounted = false
-    if case .returned(let away) = event {
-      let rules = before.settings.rules
-      returnedCounted = !wasOnBreak && rules.awayCountsAsBreak
-        && away >= TimeInterval(before.settings.seconds(of: upcoming(before)))
-      if returnedCounted { seen.insert("away counted") }
-      if returnedCounted {
-        expect(timer.focusElapsed(at: now) == 0, "time away counted as a break starts a fresh session")
-        expect(timer.remaining(at: now) == TimeInterval(timer.settings.focusSeconds), "time away counted as a break gives a full focus session")
-        expect(timer.pauseReasons == before.pauseReasons, "time away counted as a break keeps every pause reason")
-      } else {
-        expect(timer == before, "time away changes nothing unless it is on, no break runs, and it lasted the upcoming break")
-      }
+  mutating func checkReturned(_ before: BreakTimer, _ event: Event, wasOnBreak: Bool) -> Bool {
+    guard case .returned(let away) = event else { return false }
+    let counted = !wasOnBreak && before.settings.rules.awayCountsAsBreak
+      && away >= TimeInterval(before.settings.seconds(of: upcoming(before)))
+    if counted {
+      seen.insert("away counted")
+      expect(timer.focusElapsed(at: now) == 0, "time away counted as a break starts a fresh session")
+      expect(timer.remaining(at: now) == TimeInterval(timer.settings.focusSeconds), "time away counted as a break gives a full focus session")
+      expect(timer.pauseReasons == before.pauseReasons, "time away counted as a break keeps every pause reason")
+    } else {
+      expect(timer == before, "time away changes nothing unless it is on, no break runs, and it lasted the upcoming break")
     }
+    return counted
+  }
 
-    let restarted = event == .restart
-    let leftBreak = wasOnBreak && !onBreak
-    if leftBreak, !restarted, case .onBreak(let kind, _, _) = before.phase { take(kind) }
+  mutating func checkSessionCount(_ before: BreakTimer, leftBreak: Bool, returnedCounted: Bool, onBreak: Bool) {
+    if leftBreak, case .onBreak(let kind, _, _) = before.phase { take(kind) }
     if returnedCounted { take(upcoming(before)) }
     expect(timer.sessionsDone < timer.settings.sessionsPerLongBreak, "sessionsDone stays below sessionsPerLongBreak")
     if !onBreak {
       expect(timer.upcomingBreak == upcoming(timer), "every sessionsPerLongBreak-th break taken is long")
     }
+  }
 
-    if case .postpone = event {
-      let day = utc.startOfDay(for: now)
-      let today = grantsByDay[day, default: 0]
-      let rules = before.settings.rules
-      let sessionRoom = rules.postponesPerSession.map { grantsThisSession < $0 } ?? true
-      let dayRoom = rules.postponesPerDay.map { today < $0 } ?? true
-      let granted = timer != before
-      seen.insert(granted ? "postpone granted" : "postpone refused")
-      if !wasOnBreak, sessionRoom, !dayRoom { seen.insert("day limit hit") }
-      expect(granted == (!wasOnBreak && sessionRoom && dayRoom), "a postpone is granted exactly when no break runs and both limits have room")
-      if granted {
-        grantsThisSession += 1
-        grantsByDay[day] = today + 1
-      }
+  mutating func checkPostpone(_ before: BreakTimer, _ event: Event, wasOnBreak: Bool) {
+    guard case .postpone = event else { return }
+    let day = utc.startOfDay(for: now)
+    let today = grantsByDay[day, default: 0]
+    let rules = before.settings.rules
+    let sessionRoom = rules.postponesPerSession.map { grantsThisSession < $0 } ?? true
+    let dayRoom = rules.postponesPerDay.map { today < $0 } ?? true
+    let granted = timer != before
+    seen.insert(granted ? "postpone granted" : "postpone refused")
+    if !wasOnBreak, sessionRoom, !dayRoom { seen.insert("day limit hit") }
+    expect(granted == (!wasOnBreak && sessionRoom && dayRoom), "a postpone is granted exactly when no break runs and both limits have room")
+    if granted {
+      grantsThisSession += 1
+      grantsByDay[day] = today + 1
     }
+  }
 
-    let newSession = leftBreak || restarted || returnedCounted
+  mutating func checkElapsed(newSession: Bool, onBreak: Bool) {
     if newSession { grantsThisSession = 0 }
     if onBreak {
       lastElapsed = 0
@@ -223,17 +245,15 @@ struct Walk {
       if !newSession { expect(elapsed >= lastElapsed, "focusElapsed never falls inside one focus session") }
       lastElapsed = elapsed
     }
-    if !wasOnBreak, onBreak { breakBegan = now }
+  }
 
-    expect(timer.remaining(at: now) >= 0, "remaining is never negative")
-    expect(timer.remaining(at: now.addingTimeInterval(100_000)) >= 0, "remaining is never negative, even long after")
-
-    if !reasons.isEmpty, reasons.allSatisfy({ timer.deadlines[$0] != nil }), let last = timer.deadlines.values.max() {
-      seen.insert("only timed reasons")
-      var later = timer
-      later.handle(.tick, at: max(now, last))
-      expect(later.pauseReasons.isEmpty, "a pause held only by timed reasons ends at its last deadline")
-    }
+  mutating func checkTimedPauseEnds() {
+    let reasons = timer.pauseReasons
+    guard !reasons.isEmpty, reasons.allSatisfy({ timer.deadlines[$0] != nil }), let last = timer.deadlines.values.max() else { return }
+    seen.insert("only timed reasons")
+    var later = timer
+    later.handle(.tick, at: max(now, last))
+    expect(later.pauseReasons.isEmpty, "a pause held only by timed reasons ends at its last deadline")
   }
 
   func isOnBreak(_ timer: BreakTimer) -> Bool {

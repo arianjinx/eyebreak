@@ -110,15 +110,29 @@ final class SettingsWindowController: NSObject, NSTabViewDelegate, NSToolbarDele
     super.init()
     notify = { [weak self] in self?.changed() }
     window.isReleasedWhenClosed = false
+    alignLabelColumns()
+    addTabs()
+    attachToolbar()
+    layOutContent()
+    tabs.delegate = self
+    for pane in panes { pane.onResize = { [weak self] in self?.fit(animate: self?.window.isVisible ?? false) } }
+    NotificationCenter.default.addObserver(self, selector: #selector(becameKey), name: NSWindow.didBecomeKeyNotification, object: window)
+    let saved = SettingsPane(rawValue: UserDefaults.standard.string(forKey: Self.paneKey) ?? "") ?? .general
+    tabs.selectTabViewItem(withIdentifier: saved.rawValue)
+    shown(saved, animate: false)
+  }
 
+  private func alignLabelColumns() {
     let labelWidth = (panes.flatMap(\.grids) + sections.map(\.grid)).map(OptionsPane.labelWidth).max() ?? 0
     for grid in panes.flatMap(\.grids) + sections.map(\.grid) { grid.column(at: 0).width = labelWidth }
+  }
 
+  private static func reminderPage(_ views: [NSView]) -> NSStackView {
     let reminderPage = NSStackView()
     reminderPage.orientation = .vertical
     reminderPage.alignment = .leading
     reminderPage.spacing = 20
-    for (index, view) in (sections.map(\.view) + [panes[2].view]).enumerated() {
+    for (index, view) in views.enumerated() {
       if index > 0 {
         let line = NSBox()
         line.boxType = .separator
@@ -128,6 +142,11 @@ final class SettingsWindowController: NSObject, NSTabViewDelegate, NSToolbarDele
       reminderPage.addArrangedSubview(view)
       view.widthAnchor.constraint(equalTo: reminderPage.widthAnchor).isActive = true
     }
+    return reminderPage
+  }
+
+  private func addTabs() {
+    let reminderPage = Self.reminderPage(sections.map(\.view) + [panes[2].view])
     let pages: [SettingsPane: NSView] = [
       .general: panes[0].view, .breaks: panes[1].view, .reminders: reminderPage, .notifications: panes[3].view, .pausing: panes[4].view,
     ]
@@ -138,13 +157,17 @@ final class SettingsWindowController: NSObject, NSTabViewDelegate, NSToolbarDele
       item.view = OptionsPane.inset(pages[pane]!, NSEdgeInsets(top: 20, left: 0, bottom: 4, right: 0))
       tabs.addTabViewItem(item)
     }
+  }
 
+  private func attachToolbar() {
     toolbar.delegate = self
     toolbar.allowsUserCustomization = false
     toolbar.displayMode = .iconAndLabel
     window.toolbar = toolbar
     window.toolbarStyle = .preference
+  }
 
+  private func layOutContent() {
     let resetButton = NSButton(title: "Reset to Defaults…", target: self, action: #selector(confirmReset))
     let content = NSStackView(views: [tabs, resetButton, Signature.shared.creditButton()])
     content.orientation = .vertical
@@ -158,12 +181,6 @@ final class SettingsWindowController: NSObject, NSTabViewDelegate, NSToolbarDele
     let margin = tabs.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -content.edgeInsets.right)
     NSLayoutConstraint.activate([tabWidth, tabHeight, margin])
     tabWidth.constant = max(460, tabs.tabViewItems.compactMap { $0.view?.fittingSize.width }.max() ?? 0)
-    tabs.delegate = self
-    for pane in panes { pane.onResize = { [weak self] in self?.fit(animate: self?.window.isVisible ?? false) } }
-    NotificationCenter.default.addObserver(self, selector: #selector(becameKey), name: NSWindow.didBecomeKeyNotification, object: window)
-    let saved = SettingsPane(rawValue: UserDefaults.standard.string(forKey: Self.paneKey) ?? "") ?? .general
-    tabs.selectTabViewItem(withIdentifier: saved.rawValue)
-    shown(saved, animate: false)
   }
 
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {

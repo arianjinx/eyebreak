@@ -2,7 +2,7 @@
 
 A macOS menubar app for the 20-20-20 rule. After each focus session it covers every screen for a short break. Every third break is a long one. One native Swift binary: AppKit, no SwiftUI, no runtime beside it.
 
-Kind: native Swift, a SwiftPM macOS menu-bar app in `apps/app` of a Bun workspace, because it covers every screen with AppKit windows and follows lock and sleep. Early: there is no `LAUNCH.md`, and the app runs only on the owner's Mac.
+Kind: native Swift, a SwiftPM macOS menu-bar app in `apps/app` of a Bun workspace, because it covers every screen with AppKit windows and follows lock and sleep. Early: there is no `LAUNCH.md`, no launch date and no paying user.
 
 - `apps/app/Sources/EyeBreakCore`: the pure core. `BreakTimer` is a state machine (focus, break, paused) driven by `handle(_:at:)`. Time always comes in as an argument. `Readout` turns a timer into text and gives the next moment the title changes.
 - `apps/app/Sources/EyeBreak`: the AppKit shell. It holds one `BreakTimer`, sends it every input (clock, menu, overlay, lock, sleep), and draws the result. It schedules the next tick at `Readout.nextRedraw`: once a minute while the title shows minutes, once a second only in the last minute and during a break, and never while paused.
@@ -13,7 +13,7 @@ Kind: native Swift, a SwiftPM macOS menu-bar app in `apps/app` of a Bun workspac
 - AppleScript, Shortcuts actions, the Focus filter and global hotkeys all reach the app as a `Command` through `CommandBridge`. `bundle.sh` adds `EyeBreak.sdef` and writes `Metadata.appintents`.
 - The packaged app adds itself to Login Items on its first run.
 - `apps/app/Sources/EyeBreak/Signature.swift` is the maker's standard, the same in each of his menubar apps. It sets the bundle id family `me.arianpradana.<app>`, the login item, the end of the menu (Settings… when the app has one, Start at Login, About, Quit), the About panel and the credit line "Made by arianjinx · arianpradana.me". Change it only as part of changing that standard.
-- The brand every menu bar app follows, for the name, the app icon, its colours, the menu bar glyph, the credit and the README header, is [menubar-apps.md](https://github.com/arianjinx/standards/blob/main/brand/menubar-apps.md) in the standards repository. Its [icon prompts](https://github.com/arianjinx/standards/blob/main/brand/icon-prompt.md) make this app's icon. A brand change lands there first.
+- App Sandbox is off on purpose: the app runs the user's Shortcuts through `/usr/bin/shortcuts`, reads the front app's Info.plist and the system's power assertions to pause for games and video, and loads a background image or sound from any folder the user picks. The release keeps the hardened runtime and only the calendars entitlement.
 
 ## Commands
 
@@ -35,7 +35,7 @@ Kind: native Swift, a SwiftPM macOS menu-bar app in `apps/app` of a Bun workspac
 
 ## Deploys
 
-Nothing is deployed. The owner installs the app on his own Mac with `bun run install:app`. To roll back, check out the last good commit and run it again.
+Nothing is deployed. The owner installs the app on his own Mac with `bun run install:app`. To roll back, check out the last good commit and run it again. `scripts/release.sh` builds the signed, notarized DMG and the Homebrew cask for a GitHub Release; the owner publishes it.
 
 ## Goal
 

@@ -35,6 +35,9 @@ if grep -q '\.package(' apps/app/Package.swift; then
   fail "apps/app/Package.swift adds a third-party package; add an audit rung to scripts/score before it lands"
 fi
 
+# Swift: the rules of the Swift guideline that a script can hold.
+scripts/swift-style || fail "scripts/swift-style: a Swift file breaks the guideline"
+
 # Advisories: no package in a tracked lockfile has a known advisory in OSV.
 # It asks api.osv.dev on every run, so a new advisory fails an unchanged tree.
 locks=$(git ls-files -- '*bun.lock' '*package-lock.json' '*Package.resolved' '*Cargo.lock')
@@ -53,8 +56,8 @@ fi
 if [ "${VERIFY_SKIP_APP:-}" = 1 ]; then
   echo "verify: app not built (needs Mac)"
 else
-  swift test --package-path apps/app || fail "swift test --package-path apps/app failed"
-  swift build --package-path apps/app -c release --arch arm64 || fail "the arm64 release build failed"
+  swift test --package-path apps/app -Xswiftc -warnings-as-errors || fail "swift test --package-path apps/app failed"
+  swift build --package-path apps/app -c release --arch arm64 -Xswiftc -warnings-as-errors || fail "the arm64 release build failed"
   scripts/fv || fail "scripts/fv: the break timer model check failed"
 fi
 

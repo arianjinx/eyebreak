@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# The Swift rules a script can hold, from the maker's Swift guideline. Runs on any machine.
+# Signature.swift and Glyphs.swift are the maker's shared files, kept byte-identical across his apps,
+# so the rules that would make them differ skip them.
+max_lines=70
+shared='/(Signature|Glyphs)\.swift$'
+files=$(git ls-files -- 'apps/app/*.swift')
+own=$(printf '%s\n' "$files" | grep -Ev "$shared")
+failures=0
+fail() { printf 'swift-style: %s\n' "$1" >&2; failures=$((failures + 1)); }
+
+# A function, init or deinit fits in 70 lines, from its first line to its closing brace.
+long=$(awk -v max="$max_lines" '
+  FNR == 1 { depth = 0; open = 0 }
+  {
+    if (!open && $0 ~ /(^|[^A-Za-z_])(func|init|deinit)([ (<?!]|$)/ && $0 !~ /^[[:space:]]*\/\//) {
+      open = 1; head = FNR; text = $0; base = depth; started = 0
+    }
+    n = split($0, ch, "")
+    for (i = 1; i <= n; i++) {
+      if (ch[i] == "{") { depth++; if (open) started = 1 }
+      else if (ch[i] == "}") depth--
+    }
+    if (open && started && depth == base) {
+      if (FNR - head + 1 > max) { sub(/^[[:space:]]+/, "", text); printf "%s:%d: %d lines: %s\n", FILENAME, head, FNR - head + 1, text }
+      open = 0
+    }
+    if (open && !started && $0 ~ /^[[:space:]]*$/) open = 0
+  }' $own)
+[ -z "$long" ] || { printf '%s\n' "$long" >&2; fail "a function is over $max_lines lines; split it into named steps"; }
+
+# No comments but doc comments: names carry the meaning.
+if grep -nE '(^|[^:/"])//($|[^/])' $own | grep -v 'swift-tools-version' >&2; then
+  fail "a // comment; rename the code so it needs none, or write a /// doc comment on a declaration"
+fi
+
+# Shapes the guideline replaces.
+banned='(^|[^A-Za-z_.])(print|NSLog)\(|Task\.detached|DispatchQueue\.global|DispatchSemaphore|@unchecked Sendable|nonisolated\(unsafe\)|import XCTest|ObservableObject|@Published|try!'
+if grep -nE "$banned" $own >&2; then
+  fail "a shape the Swift guideline replaces: Logger not print, structured tasks, Swift Testing, @Observable, Sendable values"
+fi
+
+# The app target runs on the main actor by default, so a type there needs no @MainActor.
+# A protocol witness the framework calls off the main actor, such as AppIntent.perform, keeps its own.
+if grep -nE '^[[:space:]]*@MainActor[[:space:]]*$|@MainActor[[:space:]]+(final|class|struct|enum|extension)' \
+  $(printf '%s\n' "$own" | grep '^apps/app/Sources/EyeBreak/') >&2; then
+  fail "@MainActor on a type in the app target, whose default isolation is already MainActor"
+fi
+
+if [ "$failures" -gt 0 ]; then
+  echo "swift-style: $failures rule(s) broken" >&2
+  exit 1
+fi
+echo "swift-style: green"

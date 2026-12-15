@@ -1,58 +1,77 @@
+<p><img src="docs/icon.png" width="96" height="96" alt="EyeBreak icon"></p>
+
 # EyeBreak
 
 macOS menu bar 20-20-20 eye breaks with blink and posture reminders. One native Swift binary.
 
-After 20 minutes of focus, EyeBreak covers every screen for a 20-second break, so you look about 20 feet away. Every third break is a 5-minute long break. The menu bar title counts down to the next break.
+<!-- Screenshot slot: save docs/screenshot.png, the EyeBreak countdown and its menu in the menu bar, then put ![The EyeBreak countdown and its menu in the menu bar](docs/screenshot.png) here. -->
 
-## Quick start
+EyeBreak follows the 20-20-20 rule. After 20 minutes of focus, it covers every screen for a 20-second break, so you look at something about 20 feet away. Every third break is a 5-minute long break. The menu bar shows the time left until the next break, and small cards remind you to blink and to sit up straight in between.
+
+The timer pauses while the screen is locked or the Mac sleeps. It can also pause on its own during calls, videos, screen sharing, games, the apps you pick, calendar events or a Focus. You can start, pause and postpone breaks from the menu, from global shortcuts, from Shortcuts or from AppleScript.
+
+## Install
+
+1. Download `EyeBreak-<version>.dmg` from the [latest release](https://github.com/arianjinx/eyebreak/releases/latest).
+2. Open the DMG and drag EyeBreak onto the Applications folder.
+3. Open EyeBreak from Applications. The eye icon and the countdown appear in the menu bar.
+
+EyeBreak needs macOS 14 or later on a Mac with Apple silicon. On its first run it adds itself to Login Items, so it starts each time you log in. Turn that off with Start at Login in its menu.
+
+> [!NOTE]
+> If macOS says it could not verify that EyeBreak is free of malware, open System Settings › Privacy & Security, scroll down and select Open Anyway next to EyeBreak. Then open EyeBreak again. macOS asks this only once, and only for a build that Apple has not notarized.
+
+## Use
+
+The menu shows the countdown, Start break now, Postpone by 1, 5 or 15 minutes, Pause or Resume, your focus time so far, and the next break's kind and length. During a break, click Skip or press Esc twice to end it early.
+
+Settings… changes the durations, the reminders and when EyeBreak pauses on its own. The main defaults are:
+
+| Setting | Default |
+| --- | --- |
+| Focus time before each break | 20 minutes |
+| Short break | 20 seconds |
+| Long break | 5 minutes |
+| Long break after | every 3 breaks |
+| Blink and posture reminders | On |
+
+## Permissions
+
+EyeBreak asks for each permission only when you turn on the setting that needs it.
+
+| Permission | When it asks | Why |
+| --- | --- | --- |
+| Notifications | When you turn on a notification setting | To tell you when a break starts or ends. |
+| Calendars | When you turn on pausing during calendar events | To read the times of events in the calendars you pick. It reads nothing else and keeps nothing. |
+
+EyeBreak makes no network connections.
+
+## Uninstall
+
+1. Open the EyeBreak menu and turn off Start at Login.
+2. Choose Quit from the same menu.
+3. Drag EyeBreak from Applications to the Trash.
+4. To remove its settings too, run:
+
+   ```sh
+   defaults delete me.arianpradana.eyebreak
+   ```
+
+## Build from source
+
+You need a Mac with Apple silicon, Xcode with Swift 6.2 or later, and [Bun](https://bun.sh).
 
 ```sh
-bun run start -- -focusSeconds 5 -breakSeconds 5
-```
-
-The eye icon appears in the menu bar. After 5 seconds a break covers every screen for 5 seconds. Click Skip, or press Esc twice, to end it early.
-
-## Requirements
-
-- macOS 14 or later, on Apple silicon (the release build is arm64).
-- Xcode or the Swift 6.2 toolchain or later.
-- Bun, which runs the scripts in `package.json`.
-
-## Usage
-
-The menu shows the countdown, Start break now, Postpone +1m, +5m and +15m, Pause or Resume, the focus time so far, and the next break's kind and length. Settings… changes the durations and the reminders.
-
-The timer pauses while the screen is locked or the Mac sleeps. The packaged app adds itself to Login Items on its first run, and Start at Login in the menu turns that off.
-
-EyeBreak is not on any store and nothing is deployed: you build it on your own Mac. To install the app in /Applications and open it:
-
-```sh
+bash .agents/setup
 bun run install:app
 ```
 
-## Configuration
+`bun run install:app` builds `dist/EyeBreak.app`, copies it to Applications and opens it. To try short breaks from source, run `bun run start -- -focusSeconds 5 -breakSeconds 5`. `scripts/release.sh` builds the DMG for a release.
 
-Settings live in the app's defaults. A launch argument overrides one for that run, as in the quick start.
+[AGENTS.md](AGENTS.md) lists every command and how the code is laid out, and [GOAL.md](GOAL.md) holds the goals the project measures itself against. [The feature notes](docs/notes/research-2026-12-11-feature-gaps.md) list what EyeBreak does and what it leaves out, and why.
 
-| Setting | Default | What it means |
-|---|---|---|
-| `focusSeconds` | 1200 | Focus time before each break |
-| `breakSeconds` | 20 | Length of a short break |
-| `longBreakSeconds` | 300 | Length of a long break |
-| `sessionsPerLongBreak` | 3 | Every Nth break is a long one |
-| `blinkEnabled`, `postureEnabled` | YES | Show the blink or posture reminder between breaks |
+## License
 
-## Development
+[MIT](LICENSE), © 2026 Arian Pradana.
 
-```sh
-bun run test      # swift test in apps/app
-bun run check     # the gate: tests, release build, secret and privacy checks
-bun run bundle    # builds dist/EyeBreak.app
-scripts/score     # the goal's rungs, see GOAL.md
-```
-
-The gate needs [gitleaks](https://github.com/gitleaks/gitleaks) and [osv-scanner](https://github.com/google/osv-scanner), which checks `bun.lock` against known advisories at api.osv.dev; `bash .agents/setup` installs both. `bun install` turns on the pre-push hook that runs it.
-
-[Feature gaps](docs/notes/research-2026-12-11-feature-gaps.md) lists the features added on 11 December 2026 and the ones left out, with why.
-
-`apps/app/Sources/EyeBreakCore` holds the timer as a pure state machine with its tests. `apps/app/Sources/EyeBreak` is the AppKit shell: the menu, the overlay, the reminder cards and Settings.
+Made by [arianjinx](https://arianpradana.me).

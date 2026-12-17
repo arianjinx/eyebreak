@@ -8,7 +8,7 @@
 # - A notarytool keychain profile (NOTARY_PROFILE, default "notary") then notarizes the app and the
 #   DMG and staples a ticket to each, so Gatekeeper opens both with no warning, even offline and
 #   after the app is copied out of the DMG.
-# Without them the app keeps the ad-hoc signature scripts/bundle.sh gives it, and macOS asks the
+# Without them the app keeps the signature scripts/bundle.sh gives it, and macOS asks the
 # person to allow it once in System Settings > Privacy & Security.
 #
 # --skip-build packages the app already in dist/.

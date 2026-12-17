@@ -63,7 +63,12 @@ PLIST
 
 # The hardened runtime stops another process from loading its code into EyeBreak and reading the
 # calendars through EyeBreak's permission. Under it, calendar access needs the entitlement.
-codesign --force --options runtime --entitlements apps/app/assets/EyeBreak.entitlements --sign - "$app"
+# A stable identity keeps privacy grants, such as Accessibility or Location, across rebuilds; an ad hoc
+# signature changes the code identity on every build. Developer ID comes first, as the release builds use it.
+ids=$(security find-identity -v -p codesigning 2>/dev/null || true)
+identity=$(awk '/Developer ID Application/ { print $2; exit }' <<<"$ids")
+[ -n "$identity" ] || identity=$(awk '/Apple Development/ { print $2; exit }' <<<"$ids")
+codesign --force --options runtime --entitlements apps/app/assets/EyeBreak.entitlements --timestamp=none --sign "${identity:--}" "$app"
 codesign --verify --strict "$app"
 signature=$(codesign --display --verbose "$app" 2>&1)
 grep -q '^CodeDirectory .*flags=.*runtime' <<<"$signature" \

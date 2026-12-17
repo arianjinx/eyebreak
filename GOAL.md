@@ -57,7 +57,7 @@ Every intended difference from the brief goes in `docs/DEVIATIONS.md`, with the 
 ## Out of scope
 
 - A Stats tab. The brief rules it out.
-- The App Store, TestFlight and notarization. The app ships as an ad-hoc signed bundle for the owner's own Macs.
+- The App Store, TestFlight and notarization. The app ships as a bundle signed with the owner's own identity, for his own Macs.
 - `Signature.swift`, unless the owner changes the standard it holds. The same file ships in each of the maker's menubar apps.
 
 ## Direction for the maker's menu bar apps

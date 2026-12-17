@@ -34,7 +34,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     guard let button = item.button else { return }
     var paused = false
     if case .paused = timer.phase { paused = true }
-    button.image = (paused ? Glyph.horizonPaused : Glyph.horizon).image(18, label: "EyeBreak")
+    button.image = (paused ? Glyph.horizonPaused : Glyph.horizon).menuBarImage(label: "EyeBreak")
     button.title = paused ? "" : " " + Readout.title(timer, at: now)
     button.setAccessibilityValue(Self.spoken(timer, at: now))
     if popoverOn { popover.refresh(at: now) }

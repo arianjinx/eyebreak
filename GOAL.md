@@ -9,11 +9,12 @@ EyeBreak climbs a ladder with pstack's poteto-mode Hillclimb. Each rung has a nu
 | R2 | On screen | Never wrong | `--app`: the packaged app covers every screen during a 3-second break and uncovers them after it, higher is better | 2/2 on 1 screen | 2/2 on every screen count |
 | R3 | Idle CPU | Never slow | `--app`: CPU seconds in 30 seconds of idle focus time, lower is better | 0.00 | 0.00, as an empty status-item app |
 | R4 | Idle memory | Never slow | `--app`: resident memory in MB after 35 seconds idle, lower is better | 71.5 | 60.7, an empty status-item app on the same Mac |
+| R6 | Floor | Never slow | `--app`: physical footprint in MB after 35 seconds idle; it passes under 20 MB | not measured | under 20 MB, the floor every menu bar app holds |
 | R5 | Taste | A person | The owner says yes to the overlay, the menu and Settings, from screenshots | not asked | yes |
 
 Every rung serves one of three laws: the code is never wrong, never leaks, and is never slow. The gate holds the leak law: gitleaks over every commit, and no home path, hostname or agent in a commit. EyeBreak has no package dependencies, so it needs no dependency rung, and it keeps no user data beyond its own settings. Framework, language, architecture and infrastructure are free choices made for those laws. Change any of them when it moves a rung and no law breaks.
 
-Climb in order: a rung above an unmet one does not count. Speed rungs start after every correctness rung reaches its frontier. R5 moves only on the owner's yes, so agents stop at R4.
+Climb in order: a rung above an unmet one does not count. Speed rungs start after every correctness rung reaches its frontier. R5 moves only on the owner's yes, so agents stop at R6.
 
 Baseline measured at commit 72114d3 on 11 December 2026, on an arm64 Mac with one screen. R1 missed the two rules with no test: the menu's items (15) and the icon keeping its place (16). R3 and R4 print the empty app's numbers as `frontier` on every run, because they depend on the Mac.
 
@@ -40,7 +41,7 @@ R1's rules, one test or more each:
 
 ## Measuring
 
-- `scripts/score` measures R0 and R1. `scripts/score --app` adds R2 to R4 and covers every screen with a 3-second break, so run it only when that is fine.
+- `scripts/score` measures R0 and R1. `scripts/score --app` adds R2 to R4 and R6 and covers every screen with a 3-second break, so run it only when that is fine.
 - Keep a change only when its rung went up and no other rung went down.
 - Never edit `scripts/score` to raise a number.
 

@@ -107,7 +107,7 @@ if [ "$app" = 1 ]; then
   if [ "$during" = "$screens" ]; then r2_pass=$((r2_pass + 1)); else r2_fail="during a break $during of $screens screens were covered"; fi
   if [ "$after" = 0 ]; then r2_pass=$((r2_pass + 1)); else [ -n "$r2_fail" ] || r2_fail="after the break $after overlays stayed"; fi
 
-  # R3 and R4: idle cost with the default settings, against an empty AppKit status-item app,
+  # R3, R4 and R6: idle cost with the default settings, against an empty AppKit status-item app,
   # the least any menu bar app can cost on this Mac.
   floor=.build/floor-status-item
   if [ ! -x "$floor" ]; then
@@ -130,16 +130,20 @@ SWIFT
     local start
     start=$(cpu_seconds "$pid")
     sleep 30
-    printf '%s %s\n' "$(awk -v a="$start" -v b="$(cpu_seconds "$pid")" 'BEGIN { printf "%.2f", b - a }')" \
-      "$(ps -o rss= -p "$pid" | awk '{ printf "%.1f", $1 / 1024 }')"
+    printf '%s %s %s\n' "$(awk -v a="$start" -v b="$(cpu_seconds "$pid")" 'BEGIN { printf "%.2f", b - a }')" \
+      "$(ps -o rss= -p "$pid" | awk '{ printf "%.1f", $1 / 1024 }')" \
+      "$(footprint -p "$pid" 2>/dev/null | awk '/phys_footprint:/ { v = $2; u = $3; if (u == "KB") v /= 1024; if (u == "GB") v *= 1024; printf "%.1f", v; exit }')"
     kill "$pid"
   }
-  read -r cpu mem < <(idle "$bin" "${quiet[@]}")
-  read -r floor_cpu floor_mem < <(idle "$floor")
+  read -r cpu mem footprint < <(idle "$bin" "${quiet[@]}")
+  read -r floor_cpu floor_mem _ < <(idle "$floor")
+  r6_fail=""
+  awk -v v="$footprint" 'BEGIN { exit !(v != "" && v < 20) }' || r6_fail="footprint ${footprint:-unread} MB, the floor is under 20 MB"
 
   out+=",\"R2\":{\"score\":\"$r2_pass/2\",\"screens\":$screens,\"first_fail\":$(json_str "$r2_fail")}"
   out+=",\"R3\":{\"score\":$cpu,\"unit\":\"CPU seconds in 30 s idle\",\"frontier\":$floor_cpu,\"first_fail\":$(json_str "")}"
   out+=",\"R4\":{\"score\":$mem,\"unit\":\"MB resident after 35 s idle\",\"frontier\":$floor_mem,\"first_fail\":$(json_str "")}"
+  out+=",\"R6\":{\"score\":${footprint:-null},\"unit\":\"MB footprint after 35 s idle\",\"frontier\":20,\"first_fail\":$(json_str "$r6_fail")}"
 fi
 
 printf '%s}\n' "$out"

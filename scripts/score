@@ -47,8 +47,8 @@ the title counts down to the next break|Title.showsPausedWhilePaused Words
 idle cost: seconds only in the last minute and in a break|Redraw.minutesRedrawOncePerMinuteOnTheMinute Redraw.theLastMinuteRedrawsEverySecond Redraw.everyTitleChangeLandsOnARedraw Redraw.aBreakRedrawsEverySecond Redraw.aPausedTimerNeverRedraws
 the overlay covers its screen above normal windows|OverlayInput.theOverlayCoversItsScreenAboveNormalWindows
 blink and posture reminders fit between breaks|Planning NudgeTiming ReminderSettingsTests ReminderCardTests ReminderSectionTests
-the menu lists every item of the brief|
-the menu bar icon keeps its place|
+the menu lists every item of the brief|MenuItems.theMenuListsEveryItemOfTheBriefInOrder
+the menu bar icon keeps its place|MenuBarPlace.theItemIsSavedUnderTheAppID
 '
 swift test --package-path apps/app --xunit-output "$tmp/x.xml" >"$tmp/test.log" 2>&1 || true
 results=$(cat "$tmp"/x*.xml 2>/dev/null || true)

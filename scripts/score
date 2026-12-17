@@ -119,6 +119,7 @@ let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength
 item.button?.title = "20m"
 app.run()
 SWIFT
+    mkdir -p "$(dirname "$floor")"
     swiftc -O "$tmp/floor.swift" -o "$floor"
   fi
   cpu_seconds() { ps -o time= -p "$1" | awk -F: '{ print $1 * 60 + $2 }'; }

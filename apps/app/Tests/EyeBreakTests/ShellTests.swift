@@ -33,6 +33,7 @@ func suite() -> UserDefaults {
   @Test func theMenuListsEveryItemOfTheBriefInOrder() {
     let host = FakeHost()
     let status = StatusMenu(host: host)
+    status.menuNeedsUpdate(status.menu)
     status.menuWillOpen(status.menu)
     defer { status.menuDidClose(status.menu) }
     let titles = status.menu.items.filter { !$0.isSeparatorItem }.map(\.title)
@@ -50,6 +51,7 @@ func suite() -> UserDefaults {
     let status = StatusMenu(host: host)
     host.send(.postpone(seconds: 60))
     host.send(.pause(.user))
+    status.menuNeedsUpdate(status.menu)
     status.menuWillOpen(status.menu)
     defer { status.menuDidClose(status.menu) }
     #expect(status.menu.items.contains { $0.title == "Resume" })

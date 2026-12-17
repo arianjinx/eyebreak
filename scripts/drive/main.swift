@@ -102,6 +102,7 @@ func menus() {
   for (name, timer, _) in states where !name.contains("last minute") {
     let host = Host(timer)
     let status = StatusMenu(host: host)
+    status.menuNeedsUpdate(status.menu)
     status.menuWillOpen(status.menu)
     status.menuDidClose(status.menu)
     print("menu \(name):")

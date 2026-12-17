@@ -2,6 +2,7 @@ import AppKit
 import EyeBreakCore
 
 /// The menubar item and its menu. Everything shown comes from the timer it is handed.
+/// The menu fills on its first open, so launch pays for the icon only.
 final class StatusMenu: NSObject, NSMenuDelegate {
   private unowned let host: TimerHost
   let item = Signature.shared.statusItem(length: NSStatusItem.variableLength)
@@ -26,6 +27,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     self.host = host
     super.init()
     configureButton()
+    menu.delegate = self
+  }
+
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    guard menu.items.isEmpty else { return }
     configureMenu()
   }
 
@@ -100,7 +106,6 @@ final class StatusMenu: NSObject, NSMenuDelegate {
   }
 
   private func configureMenu() {
-    menu.delegate = self
     menu.autoenablesItems = false
     countdown.isEnabled = false
     detail.isEnabled = false

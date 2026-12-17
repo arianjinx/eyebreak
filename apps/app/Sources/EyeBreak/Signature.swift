@@ -29,18 +29,20 @@ final class Signature: NSObject {
     return item
   }
 
+  private static var name: String {
+    Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? ProcessInfo.processInfo.processName
+  }
+
+  /// Each item gets its title when made: renaming a menu item loads the SF Symbol catalog, about 5 MB.
   private let loginItem = NSMenuItem(title: "Start at Login", action: #selector(toggleLogin), keyEquivalent: "")
-  private let aboutItem = NSMenuItem(title: "", action: #selector(about), keyEquivalent: "")
-  private let quitItem = NSMenuItem(title: "", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+  private let aboutItem = NSMenuItem(title: "About \(Signature.name)", action: #selector(about), keyEquivalent: "")
+  private let quitItem = NSMenuItem(title: "Quit \(Signature.name)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
   private override init() {
     super.init()
-    let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? ProcessInfo.processInfo.processName
     loginItem.target = self
     loginItem.isHidden = !Self.isPackaged
-    aboutItem.title = "About \(name)"
     aboutItem.target = self
-    quitItem.title = "Quit \(name)"
   }
 
   /// The end of every menu: a separator, the app's own Settings… if it has one, Start at Login,

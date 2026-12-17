@@ -41,6 +41,22 @@ enum Glyph: String, CaseIterable {
 
   private func shape(_ filled: Bool) {
     switch self {
+    case .moonStar, .horizon, .horizonPaused, .viewfinderBubble, .gear, .cup, .eye, .bell:
+      drawTime(filled)
+    case .pauseCircle, .keyboard, .viewfinder, .shareUp, .saveDown, .copy, .pencil, .dragHandle, .move:
+      drawTool(filled)
+    case .check, .warning, .info, .close, .lockShield, .arrowUp, .cursorRays, .screenRecord:
+      drawSignal(filled)
+    case .undo, .redo, .arrowUpRight, .box, .highlighter, .marker, .text, .redact:
+      drawEdit(filled)
+    case .play, .speaker, .speakerWave, .posture, .plug, .sun, .sunDimmed, .location, .sunHorizon, .stop:
+      drawMedia(filled)
+    }
+  }
+
+  /// The prayer, break and eye marks.
+  private func drawTime(_ filled: Bool) {
+    switch self {
     case .moonStar:
       let moon = crescent(NSPoint(x: 11, y: 12), 8.5, NSPoint(x: 15.5, y: 14.5), 6.8)
       filled ? moon.fill() : pen(moon)
@@ -101,6 +117,14 @@ enum Glyph: String, CaseIterable {
       filled ? bell.fill() : pen(bell)
       pen(arc(NSPoint(x: 12, y: 6), 2.2, from: 200, to: 340))
       pen(line(12, 20, 12, 21.5))
+    default:
+      preconditionFailure("shape never sends \(self) to drawTime")
+    }
+  }
+
+  /// Capture and file tools.
+  private func drawTool(_ filled: Bool) {
+    switch self {
     case .pauseCircle:
       ring(filled) { pen(line(9.75, 8.5, 9.75, 15.5)); pen(line(14.25, 8.5, 14.25, 15.5)) }
     case .keyboard:
@@ -136,6 +160,14 @@ enum Glyph: String, CaseIterable {
       pen(polyline([(9, 6), (12, 3), (15, 6)]))
       pen(polyline([(6, 9), (3, 12), (6, 15)]))
       pen(polyline([(18, 9), (21, 12), (18, 15)]))
+    default:
+      preconditionFailure("shape never sends \(self) to drawTool")
+    }
+  }
+
+  /// Status marks and pointers.
+  private func drawSignal(_ filled: Bool) {
+    switch self {
     case .check:
       ring(filled) { pen(polyline([(7.75, 12.25), (10.75, 9.25), (16.25, 14.75)])) }
     case .warning:
@@ -177,6 +209,14 @@ enum Glyph: String, CaseIterable {
       pen(rounded([(2.5, 6.5), (2.5, 19.5), (21.5, 19.5), (21.5, 6.5)], 2.5))
       pen(line(8.5, 3, 15.5, 3))
       circle(12, 13, filled ? 3.6 : 3).fill()
+    default:
+      preconditionFailure("shape never sends \(self) to drawSignal")
+    }
+  }
+
+  /// Editing tools.
+  private func drawEdit(_ filled: Bool) {
+    switch self {
     case .undo:
       pen(turn(mirrored: false))
       pen(polyline([(8.5, 18.5), (5, 15), (8.5, 11.5)]))
@@ -218,6 +258,14 @@ enum Glyph: String, CaseIterable {
       } }
       NSGraphicsContext.restoreGraphicsState()
       pen(frame)
+    default:
+      preconditionFailure("shape never sends \(self) to drawEdit")
+    }
+  }
+
+  /// Sound, power and light.
+  private func drawMedia(_ filled: Bool) {
+    switch self {
     case .play:
       ring(filled) { rounded([(10, 8), (10, 16), (16.5, 12)], 1).fill() }
     case .speaker:
@@ -274,6 +322,8 @@ enum Glyph: String, CaseIterable {
       pen(line(7, 4, 17, 4))
     case .stop:
       ring(filled) { rounded([(9, 9), (9, 15), (15, 15), (15, 9)], 1).fill() }
+    default:
+      preconditionFailure("shape never sends \(self) to drawMedia")
     }
   }
 

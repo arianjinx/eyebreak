@@ -7,11 +7,11 @@ import ServiceManagement
 final class Signature: NSObject {
   static let shared = Signature()
   static let bundlePrefix = "me.arianpradana."
-  static let site = URL(string: "https://arianpradana.me")!
+  static let site: URL = {
+    guard let url = URL(string: "https://arianpradana.me") else { preconditionFailure("the site address is a fixed, valid URL") }
+    return url
+  }()
   static let credit = "Made by arianjinx · arianpradana.me"
-
-  /// The maker's menubar apps from left to right. Each one's icon comes back in this order after every login.
-  static let menuBarOrder = ["dimmer", "eyebreak", "prayertime", "batterybar"]
 
   /// Only the packaged app may touch Login Items; `swift run` and test runners carry another bundle id.
   static var isPackaged: Bool { Bundle.main.bundleIdentifier?.hasPrefix(bundlePrefix) == true }
@@ -22,18 +22,10 @@ final class Signature: NSObject {
     return id.hasPrefix(bundlePrefix) ? String(id.dropFirst(bundlePrefix.count)) : ProcessInfo.processInfo.processName.lowercased()
   }
 
-  /// The app's one status item, saved under its app id so macOS puts it back in the same place.
-  /// macOS keeps the spot as a distance from the right edge under "NSStatusItem Preferred Position <name>",
-  /// and with none saved a new item lands left of the others, so login launch order would decide.
-  /// The first run saves a spot from `menuBarOrder`; a Command-drag saves a new one, and this never overwrites it.
-  func statusItem(length: CGFloat, defaults: UserDefaults = .standard) -> NSStatusItem {
-    let name = Self.appID
-    let key = "NSStatusItem Preferred Position \(name)"
-    if let rank = Self.menuBarOrder.firstIndex(of: name), defaults.object(forKey: key) == nil {
-      defaults.set(Double(300 + 10 * (Self.menuBarOrder.count - 1 - rank)), forKey: key)
-    }
+  /// The app's one status item, saved under its app id so macOS keeps the spot a Command-drag or RoomyBar gives it.
+  func statusItem(length: CGFloat) -> NSStatusItem {
     let item = NSStatusBar.system.statusItem(withLength: length)
-    item.autosaveName = name
+    item.autosaveName = Self.appID
     return item
   }
 

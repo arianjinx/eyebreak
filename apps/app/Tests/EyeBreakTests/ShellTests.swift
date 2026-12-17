@@ -76,10 +76,9 @@ func suite() -> UserDefaults {
 @Suite struct MenuBarPlace {
   init() { _ = NSApplication.shared }
 
-  @Test func theItemIsSavedUnderTheAppIDThatHasASpotInTheSharedOrder() {
+  @Test func theItemIsSavedUnderTheAppID() {
     let status = StatusMenu(host: FakeHost())
     #expect(status.item.autosaveName == Signature.appID)
-    #expect(Signature.menuBarOrder.contains("eyebreak"))
     let bundle = try? String(contentsOf: sourceRoot.appendingPathComponent("../../scripts/bundle.sh"), encoding: .utf8)
     #expect(bundle?.contains("<string>me.arianpradana.eyebreak</string>") == true)
   }

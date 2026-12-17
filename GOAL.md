@@ -58,3 +58,12 @@ Every intended difference from the brief goes in `docs/DEVIATIONS.md`, with the 
 - A Stats tab. The brief rules it out.
 - The App Store, TestFlight and notarization. The app ships as an ad-hoc signed bundle for the owner's own Macs.
 - `Signature.swift`, unless the owner changes the standard it holds. The same file ships in each of the maker's menubar apps.
+
+## Direction for the maker's menu bar apps
+
+This app is one of the maker's menu bar apps, which share a signature, a brand and a Swift guideline. The owner set their direction on 17 December 2026:
+
+- The next apps, in this order: a menu bar organizer, a window manager, a keep-awake app, and an audio device switcher that keeps the preferred microphone, speakers and alert-sound device selected when another device connects or takes over.
+- Agents study a closed app with REA (morluto/rea) and may decompile it to learn how a feature works. They write every line themselves, copy no code or assets, and stop when the app's licence forbids looking inside it. An open-source app is read from its source instead.
+- Every app, this one included, aims at two speed bars: it beats the app it replaces, side by side on the same Mac, and it starts in under 100 ms and idles under 20 MB with 0% CPU. A benchmark run stays quick.
+- Every app ships free, signed and notarized, on GitHub Releases.

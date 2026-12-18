@@ -2,27 +2,25 @@
 
 # EyeBreak
 
-macOS menu bar 20-20-20 eye breaks with blink and posture reminders. One native Swift binary.
+macOS menu bar app that reminds you to rest your eyes every 20 minutes. One native Swift binary.
 
 ![EyeBreak's menu bar countdown, its countdown panel and its break screen](docs/screenshot.png)
 
 EyeBreak follows the 20-20-20 rule. After 20 minutes of focus, it covers every screen for a 20-second break, so you look at something about 20 feet away. Every third break is a 5-minute long break. The menu bar shows the time left until the next break, and small cards remind you to blink and to sit up straight in between.
 
-The timer pauses while the screen is locked or the Mac sleeps. It can also pause on its own during calls, videos, screen sharing, games, the apps you pick, calendar events or a Focus. You can start, pause and postpone breaks from the menu, from global shortcuts, from Shortcuts or from AppleScript.
+The timer pauses while the screen is locked or the Mac sleeps. It can also pause on its own during calls, videos, screen sharing, games, the apps you pick, calendar events or a Focus.
 
 ## Install
 
 1. Download `EyeBreak-<version>.dmg` from the [latest release](https://github.com/arianjinx/eyebreak/releases/latest).
 2. Open the DMG and drag EyeBreak onto the Applications folder.
-3. Open EyeBreak from Applications. The eye icon and the countdown appear in the menu bar.
+3. Open EyeBreak from Applications. Its icon and the countdown appear in the menu bar.
 
-EyeBreak needs macOS 14 or later on a Mac with Apple silicon. On its first run it adds itself to Login Items, so it starts each time you log in. Turn that off with Start at Login in its menu.
-
-Each release is signed and notarized by Apple, so it opens with no warning. A Homebrew cask is planned for a later release; until then, install from the DMG.
+EyeBreak needs macOS 14 or later on a Mac with Apple silicon. Each release is signed and notarized by Apple, so it opens with no warning. On its first run it adds itself to Login Items, so it starts each time you log in. Turn that off with Start at Login in its menu.
 
 ## Use
 
-The menu shows the countdown, Start break now, Postpone by 1, 5 or 15 minutes, Pause or Resume, your focus time so far, and the next break's kind and length. During a break, click Skip or press Esc twice to end it early.
+The menu shows the countdown, Start break now, Postpone by 1, 5 or 15 minutes, Pause or Resume, your focus time so far, and the next break's kind and length. During a break, click Skip or press Esc twice to end it early. You can also start, pause and postpone breaks from global shortcuts, from Shortcuts or from AppleScript.
 
 Settings… changes the durations, the reminders and when EyeBreak pauses on its own. The main defaults are:
 
@@ -65,9 +63,11 @@ bash .agents/setup
 bun run install:app
 ```
 
-`bun run install:app` builds `dist/EyeBreak.app`, copies it to Applications and opens it. To try short breaks from source, run `bun run start -- -focusSeconds 5 -breakSeconds 5`. `scripts/release.sh` builds the DMG for a release.
+`bun run install:app` builds `dist/EyeBreak.app`, copies it to Applications and opens it. To try short breaks from source, run `bun run start -- -focusSeconds 5 -breakSeconds 5`. `scripts/release.sh` builds the DMG for a release. [AGENTS.md](AGENTS.md) lists every command and how the code is laid out, and [GOAL.md](GOAL.md) holds the goals the project measures itself against.
 
-[AGENTS.md](AGENTS.md) lists every command and how the code is laid out, and [GOAL.md](GOAL.md) holds the goals the project measures itself against. [The feature notes](docs/notes/research-2026-12-11-feature-gaps.md) list what EyeBreak does and what it leaves out, and why.
+## Contributing
+
+This is a personal project. Open an issue before you send a pull request.
 
 ## License
 

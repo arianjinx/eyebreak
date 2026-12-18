@@ -19,7 +19,7 @@
     "release": "scripts/release.sh"
   },
   "trustedDependencies": [],
-  "description": "macOS menu bar 20-20-20 eye breaks with blink and posture reminders. One native Swift binary.",
+  "description": "macOS menu bar app that reminds you to rest your eyes every 20 minutes. One native Swift binary.",
   "license": "MIT",
   "cask": {
     "desc": "Reminds you to take 20-20-20 eye breaks",

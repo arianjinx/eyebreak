@@ -16,7 +16,7 @@ The timer pauses while the screen is locked or the Mac sleeps. It can also pause
 2. Open the DMG and drag EyeBreak onto the Applications folder.
 3. Open EyeBreak from Applications. Its icon and the countdown appear in the menu bar.
 
-EyeBreak needs macOS 14 or later on a Mac with Apple silicon. Each release is signed and notarized by Apple, so it opens with no warning. On its first run it adds itself to Login Items, so it starts each time you log in. Turn that off with Start at Login in its menu.
+EyeBreak needs macOS 14 or later on a Mac with Apple silicon. Each release is signed and notarized by Apple, so it opens with no warning. On its first run it adds itself to System Settings › General › Login Items & Extensions (Login Items on macOS 14), so it starts each time you log in. Turn that off with Start at Login in its menu.
 
 ## Use
 

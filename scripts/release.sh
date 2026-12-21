@@ -1,23 +1,85 @@
 #!/usr/bin/env bash
-# Builds dist/<App>-<version>.dmg, a drag-to-Applications disk image for GitHub Releases, and
-# dist/<repo>.rb, a Homebrew cask for it. The same script ships in each of the maker's menu bar apps.
+# Builds dist/<App>-<version>.dmg and its .sha256 for a GitHub Release. The same script ships in each
+# of the maker's menu bar apps.
 #
-# Signing follows what this Mac holds:
-# - A "Developer ID Application" certificate in the keychain (or DEVELOPER_ID set to its name)
-#   signs the app and the DMG with the hardened runtime and a secure timestamp.
-# - A notarytool keychain profile (NOTARY_PROFILE, default "notary") then notarizes the app and the
-#   DMG and staples a ticket to each, so Gatekeeper opens both with no warning, even offline and
-#   after the app is copied out of the DMG.
-# Without them the app keeps the signature scripts/bundle.sh gives it, and macOS asks the
-# person to allow it once in System Settings > Privacy & Security.
+#   scripts/release.sh                      build the DMG from a fresh scripts/bundle.sh build
+#   scripts/release.sh --skip-build         package the app already in dist/
+#   scripts/release.sh --publish [notes]    release the app if it changed since the last release
+#   scripts/release.sh --due                exit 0 when --publish would release, 10 when not; any machine
 #
-# --skip-build packages the app already in dist/.
+# A release is Developer ID signed and notarized, or it is not made. The script stops when this Mac
+# holds no "Developer ID Application" certificate (DEVELOPER_ID names one) or no notarytool keychain
+# profile (NOTARY_PROFILE, default "notary"). It never ships an ad hoc or Apple Development build.
+#
+# --publish runs on a clean main that matches origin. When a commit since the last v* tag touched the
+# app (apps/app outside its tests, scripts/bundle.sh or scripts/icon.sh), it bumps package.json
+# (minor when one of those commits is a feat, else patch) unless that version is still unreleased,
+# builds, notarizes, commits the bump, pushes main and publishes v<version> with the DMG and its
+# checksum. The notes list the feat, fix and perf subjects; a Markdown file given after --publish
+# replaces that list. With nothing changed it says so and stops, so it is safe to run any time.
+# .github/workflows/release.yml runs it every day once the repository holds the signing secrets.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-[ "${1:-}" = "--skip-build" ] || scripts/bundle.sh >&2
+mode=${1:-build}
+case $mode in build | --skip-build | --publish | --due) ;; *) echo "release: unknown option $mode" >&2; exit 2 ;; esac
+die() { echo "release: $*" >&2; exit 1; }
+
+work=$(mktemp -d)
+mount_point=""
+bumped=no
+cleanup() {
+  [ -z "$mount_point" ] || hdiutil detach -quiet "$mount_point" 2>/dev/null || true
+  rm -rf "$work"
+  [ "$bumped" = no ] || git checkout --quiet -- package.json
+}
+trap cleanup EXIT
+
+if [ "$mode" = --publish ] || [ "$mode" = --due ]; then
+  [ "$(git branch --show-current)" = main ] || die "$mode runs on main"
+  [ -z "$(git status --porcelain)" ] || die "$mode needs a clean worktree"
+  git fetch --quiet --tags origin main
+  [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "main differs from origin/main; pull or push first"
+  last=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)
+  app_paths=(apps/app ':(exclude)apps/app/Tests' scripts/bundle.sh scripts/icon.sh)
+  changes=$(git log --format=%s ${last:+"$last"..HEAD} -- "${app_paths[@]}")
+  if [ -z "$changes" ]; then
+    echo "release: the app has not changed since $last; nothing to publish"
+    [ "$mode" = --publish ] && exit 0 || exit 10
+  fi
+  if [ "$mode" = --due ]; then
+    echo "release: due, $(wc -l <<<"$changes" | tr -d ' ') app commits since ${last:-the first commit}"
+    exit 0
+  fi
+fi
+
+identity=${DEVELOPER_ID:-$(security find-identity -v -p codesigning | awk -F'"' '/Developer ID Application/ { print $2; exit }')}
+profile=${NOTARY_PROFILE:-notary}
+[ -n "$identity" ] || die "no Developer ID Application certificate in the keychain; a release is never ad hoc signed"
+xcrun notarytool history --keychain-profile "$profile" >/dev/null 2>&1 \
+  || die "no notarytool keychain profile \"$profile\"; run: xcrun notarytool store-credentials $profile"
+
+if [ "$mode" = --publish ]; then
+  notes_file=${2:-}
+  [ -z "$notes_file" ] || [ -f "$notes_file" ] || die "no notes file at $notes_file"
+  command -v gh >/dev/null || die "install gh (brew install gh) to publish"
+  version=$(jq -r .version package.json)
+  if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+    IFS=. read -r major minor patch <<<"$version"
+    if grep -Eq '^feat(\(|!|:)' <<<"$changes"; then
+      version="$major.$((minor + 1)).0"
+    else
+      version="$major.$minor.$((patch + 1))"
+    fi
+    perl -pi -e 's/^(\s*"version":\s*")[^"]+(")/${1}'"$version"'${2}/' package.json
+    bumped=yes
+    [ "$(jq -r .version package.json)" = "$version" ] || die "could not write version $version to package.json"
+  fi
+fi
+
+[ "$mode" = --skip-build ] || scripts/bundle.sh >&2
 apps=(dist/*.app)
-[ "${#apps[@]}" -eq 1 ] && [ -d "${apps[0]}" ] || { echo "release: expected one app in dist/, found: ${apps[*]}" >&2; exit 1; }
+[ "${#apps[@]}" -eq 1 ] && [ -d "${apps[0]}" ] || die "expected one app in dist/, found: ${apps[*]}"
 app=${apps[0]}
 info() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Contents/Info.plist"; }
 name=$(info CFBundleName)
@@ -25,46 +87,26 @@ version=$(info CFBundleShortVersionString)
 bundle_id=$(info CFBundleIdentifier)
 minimum=$(info LSMinimumSystemVersion)
 dmg="dist/$name-$version.dmg"
+case $bundle_id in *.adhoc) die "$app has the ad hoc bundle id $bundle_id" ;; esac
+[ "$version" = "$(jq -r .version package.json)" ] || die "$app is version $version, package.json says $(jq -r .version package.json)"
 
-work=$(mktemp -d)
-mount_point=""
-cleanup() {
-  [ -z "$mount_point" ] || hdiutil detach -quiet "$mount_point" 2>/dev/null || true
-  rm -rf "$work"
-}
-trap cleanup EXIT
-
-identity=${DEVELOPER_ID:-$(security find-identity -v -p codesigning | awk -F'"' '/Developer ID Application/ { print $2; exit }')}
-profile=${NOTARY_PROFILE:-notary}
-can_notarize=no
-if [ -n "$identity" ]; then
-  if xcrun notarytool history --keychain-profile "$profile" >/dev/null 2>&1; then
-    can_notarize=yes
-  else
-    echo "release: no notarytool profile \"$profile\"; the app and the DMG are signed but not notarized" >&2
-  fi
-fi
-if [ -n "$identity" ]; then
-  codesign -d --entitlements - --xml "$app" >"$work/entitlements.plist" 2>/dev/null || true
-  sign=(codesign --force --options runtime --timestamp --sign "$identity")
-  [ -s "$work/entitlements.plist" ] && sign+=(--entitlements "$work/entitlements.plist")
-  "${sign[@]}" "$app"
-  if codesign -d --entitlements - --xml "$app" 2>/dev/null | grep -q get-task-allow; then
-    echo "release: $app carries get-task-allow, which notarization refuses" >&2
-    exit 1
-  fi
+codesign -d --entitlements - --xml "$app" >"$work/entitlements.plist" 2>/dev/null || true
+sign=(codesign --force --options runtime --timestamp --sign "$identity")
+[ -s "$work/entitlements.plist" ] && sign+=(--entitlements "$work/entitlements.plist")
+"${sign[@]}" "$app"
+if codesign -d --entitlements - --xml "$app" 2>/dev/null | grep -q get-task-allow; then
+  die "$app carries get-task-allow, which notarization refuses"
 fi
 codesign --verify --strict --deep "$app"
-if [ "$can_notarize" = yes ]; then
-  ditto -c -k --keepParent "$app" "$work/app.zip"
-  xcrun notarytool submit "$work/app.zip" --keychain-profile "$profile" --wait
-  xcrun stapler staple "$app"
-  xcrun stapler validate "$app"
-fi
+codesign -dvv "$app" 2>&1 | grep -q '^Authority=Developer ID Application' || die "$app is not signed with a Developer ID"
+ditto -c -k --keepParent "$app" "$work/app.zip"
+xcrun notarytool submit "$work/app.zip" --keychain-profile "$profile" --wait
+xcrun stapler staple "$app"
+xcrun stapler validate "$app"
 
 # dmgbuild writes the window layout into .DS_Store itself, so no Finder window opens and the
 # layout cannot be lost to a race. It runs from a throwaway venv, pinned by hash.
-command -v uv >/dev/null || { echo "release: install uv (brew install uv) to build the DMG" >&2; exit 1; }
+command -v uv >/dev/null || die "install uv (brew install uv) to build the DMG"
 cat >"$work/requirements.txt" <<'REQ'
 dmgbuild==2.0.0 --hash=sha256:3d4f33f3a0def7ae2a43701a40aa6ae341f90445433694abd4bc67aab779d2f8
 ds-store==1.3.4 --hash=sha256:6d8ae662921846c96b03c244a92aab19a5b4fb3d9cada118fc83cace9250f049
@@ -97,59 +139,47 @@ LAYOUT
 rm -f "$dmg"
 (cd "$work" && venv/bin/python -I -m dmgbuild -s layout.py -D app="$OLDPWD/$app" "$name" "$OLDPWD/$dmg") >/dev/null
 
-notarized=no
-[ -z "$identity" ] || codesign --force --timestamp --sign "$identity" "$dmg"
-if [ "$can_notarize" = yes ]; then
-  xcrun notarytool submit "$dmg" --keychain-profile "$profile" --wait
-  xcrun stapler staple "$dmg"
-  xcrun stapler validate "$dmg"
-  spctl --assess --type open --context context:primary-signature --verbose "$dmg"
-  notarized=yes
-fi
+codesign --force --timestamp --sign "$identity" "$dmg"
+xcrun notarytool submit "$dmg" --keychain-profile "$profile" --wait
+xcrun stapler staple "$dmg"
+xcrun stapler validate "$dmg"
+spctl --assess --type open --context context:primary-signature --verbose "$dmg"
 
 mount_point=$(mktemp -d)
 hdiutil attach -quiet -readonly -nobrowse -noautoopen -mountpoint "$mount_point" "$dmg"
-[ "$(readlink "$mount_point/Applications")" = /Applications ] || { echo "release: the DMG has no Applications link" >&2; exit 1; }
+[ "$(readlink "$mount_point/Applications")" = /Applications ] || die "the DMG has no Applications link"
 for item in "$name.app" .DS_Store .background.tiff .VolumeIcon.icns; do
-  [ -e "$mount_point/$item" ] || { echo "release: the DMG lacks $item" >&2; exit 1; }
+  [ -e "$mount_point/$item" ] || die "the DMG lacks $item"
 done
 codesign --verify --strict --deep "$mount_point/$name.app"
-[ "$notarized" = no ] || xcrun stapler validate "$mount_point/$name.app"
+xcrun stapler validate "$mount_point/$name.app"
 hdiutil detach -quiet "$mount_point"
 rmdir "$mount_point"
 mount_point=""
 
-sha=$(shasum -a 256 "$dmg" | cut -d' ' -f1)
-echo "$sha  $(basename "$dmg")" >"$dmg.sha256"
+(cd dist && shasum -a 256 "$(basename "$dmg")" >"$(basename "$dmg").sha256")
+echo "built $dmg ($(du -h "$dmg" | cut -f1 | tr -d ' '), Developer ID signed and notarized)"
+[ "$mode" = --publish ] || exit 0
 
 repo=$(git remote get-url origin | sed -E 's#(git@github.com:|https://github.com/)##; s#\.git$##')
-token=$(basename "$repo")
-case ${minimum%%.*} in 13) macos=ventura ;; 14) macos=sonoma ;; 15) macos=sequoia ;; *) macos=tahoe ;; esac
-desc=$(jq -r '.cask.desc' package.json)
-zap=$(jq -r --arg id "$bundle_id" '["~/Library/Preferences/\($id).plist"] + (.cask.zap // []) | sort
-  | if length == 1 then "\"\(.[0])\"" else "[\n" + (map("    \"\(.)\",") | join("\n")) + "\n  ]" end' package.json)
-cat >"dist/$token.rb" <<CASK
-cask "$token" do
-  version "$version"
-  sha256 "$sha"
-
-  url "https://github.com/$repo/releases/download/v#{version}/$name-#{version}.dmg"
-  name "$name"
-  desc "$desc"
-  homepage "https://github.com/$repo"
-
-  depends_on arch: :arm64
-  depends_on macos: :$macos
-
-  app "$name.app"
-
-  uninstall quit: "$bundle_id"
-
-  zap trash: $zap
-end
-CASK
-
-echo "built $dmg ($(du -h "$dmg" | cut -f1 | tr -d ' '), notarized: $notarized) and dist/$token.rb"
-if [ "$notarized" = no ]; then
-  echo "release: not notarized, so macOS blocks the first open until the person allows it in Privacy & Security" >&2
+notes="$work/notes.md"
+if [ -n "$notes_file" ]; then
+  cat "$notes_file" >"$notes"
+else
+  grep -E '^(feat|fix|perf)(\(|!|:)' <<<"$changes" | sed -E 's/^[a-z]+(\([^)]*\))?!?: */- /' >"$notes" || true
+  [ -s "$notes" ] || echo "- Small fixes and updates." >"$notes"
 fi
+cat >>"$notes" <<NOTES
+
+Download **$(basename "$dmg")**, open it and drag $name to Applications. SHA-256 is in $(basename "$dmg").sha256. Apple silicon, macOS $minimum or later. Signed with a Developer ID and notarized. See the [README](https://github.com/$repo#readme) for permissions and uninstall steps.
+NOTES
+
+if [ "$bumped" = yes ]; then
+  git commit --quiet -m "chore(release): $name $version" -- package.json
+  bumped=no
+  git push --quiet origin main
+fi
+gh release create "v$version" "$dmg" "$dmg.sha256" --repo "$repo" --target "$(git rev-parse HEAD)" \
+  --title "$name $version" --notes-file "$notes"
+git fetch --quiet --tags origin
+echo "published https://github.com/$repo/releases/tag/v$version"

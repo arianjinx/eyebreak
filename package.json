@@ -20,9 +20,5 @@
   },
   "trustedDependencies": [],
   "description": "macOS menu bar app that reminds you to rest your eyes every 20 minutes. One native Swift binary.",
-  "license": "MIT",
-  "cask": {
-    "desc": "Reminds you to take 20-20-20 eye breaks",
-    "zap": []
-  }
+  "license": "MIT"
 }

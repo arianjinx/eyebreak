@@ -94,11 +94,11 @@ codesign -d --entitlements - --xml "$app" >"$work/entitlements.plist" 2>/dev/nul
 sign=(codesign --force --options runtime --timestamp --sign "$identity")
 [ -s "$work/entitlements.plist" ] && sign+=(--entitlements "$work/entitlements.plist")
 "${sign[@]}" "$app"
-if codesign -d --entitlements - --xml "$app" 2>/dev/null | grep -q get-task-allow; then
+if grep -q get-task-allow <<<"$(codesign -d --entitlements - --xml "$app" 2>/dev/null)"; then
   die "$app carries get-task-allow, which notarization refuses"
 fi
 codesign --verify --strict --deep "$app"
-codesign -dvv "$app" 2>&1 | grep -q '^Authority=Developer ID Application' || die "$app is not signed with a Developer ID"
+grep -q '^Authority=Developer ID Application' <<<"$(codesign -dvv "$app" 2>&1)" || die "$app is not signed with a Developer ID"
 ditto -c -k --keepParent "$app" "$work/app.zip"
 xcrun notarytool submit "$work/app.zip" --keychain-profile "$profile" --wait
 xcrun stapler staple "$app"

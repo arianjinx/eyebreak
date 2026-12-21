@@ -5,7 +5,6 @@
 #   scripts/release.sh                      build the DMG from a fresh scripts/bundle.sh build
 #   scripts/release.sh --skip-build         package the app already in dist/
 #   scripts/release.sh --publish [notes]    release the app if it changed since the last release
-#   scripts/release.sh --due                exit 0 when --publish would release, 10 when not; any machine
 #
 # A release is Developer ID signed and notarized, or it is not made. The script stops when this Mac
 # holds no "Developer ID Application" certificate (DEVELOPER_ID names one) or no notarytool keychain
@@ -17,12 +16,11 @@
 # builds, notarizes, commits the bump, pushes main and publishes v<version> with the DMG and its
 # checksum. The notes list the feat, fix and perf subjects; a Markdown file given after --publish
 # replaces that list. With nothing changed it says so and stops, so it is safe to run any time.
-# .github/workflows/release.yml runs it when started by hand, once the repository holds the signing secrets.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 mode=${1:-build}
-case $mode in build | --skip-build | --publish | --due) ;; *) echo "release: unknown option $mode" >&2; exit 2 ;; esac
+case $mode in build | --skip-build | --publish) ;; *) echo "release: unknown option $mode" >&2; exit 2 ;; esac
 die() { echo "release: $*" >&2; exit 1; }
 
 work=$(mktemp -d)
@@ -35,9 +33,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [ "$mode" = --publish ] || [ "$mode" = --due ]; then
-  [ "$(git branch --show-current)" = main ] || die "$mode runs on main"
-  [ -z "$(git status --porcelain)" ] || die "$mode needs a clean worktree"
+if [ "$mode" = --publish ]; then
+  [ "$(git branch --show-current)" = main ] || die "--publish runs on main"
+  [ -z "$(git status --porcelain)" ] || die "--publish needs a clean worktree"
   git fetch --quiet --tags origin main
   [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "main differs from origin/main; pull or push first"
   last=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)
@@ -45,10 +43,6 @@ if [ "$mode" = --publish ] || [ "$mode" = --due ]; then
   changes=$(git log --format=%s ${last:+"$last"..HEAD} -- "${app_paths[@]}")
   if [ -z "$changes" ]; then
     echo "release: the app has not changed since $last; nothing to publish"
-    [ "$mode" = --publish ] && exit 0 || exit 10
-  fi
-  if [ "$mode" = --due ]; then
-    echo "release: due, $(wc -l <<<"$changes" | tr -d ' ') app commits since ${last:-the first commit}"
     exit 0
   fi
 fi

@@ -17,7 +17,7 @@
 # builds, notarizes, commits the bump, pushes main and publishes v<version> with the DMG and its
 # checksum. The notes list the feat, fix and perf subjects; a Markdown file given after --publish
 # replaces that list. With nothing changed it says so and stops, so it is safe to run any time.
-# .github/workflows/release.yml runs it every day once the repository holds the signing secrets.
+# .github/workflows/release.yml runs it when started by hand, once the repository holds the signing secrets.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

@@ -1,12 +1,12 @@
-# Publishes a Developer ID signed, notarized release every day the app changed, with scripts/release.sh --publish.
+# Publishes a Developer ID signed, notarized release when the owner starts it by hand (Actions > release >
+# Run workflow, or gh workflow run release.yml). It runs scripts/release.sh --publish, which releases only
+# when the app changed since the last tag. Nothing starts it on a push or a schedule.
 # The same file ships in each of the maker's menu bar apps. It does nothing until the repository holds
 # DEVELOPER_ID_P12, DEVELOPER_ID_P12_PASSWORD, NOTARY_KEY_P8, NOTARY_KEY_ID and NOTARY_ISSUER_ID.
-# A Linux job checks first, so a day with no app change never starts a Mac.
+# A Linux job checks first, so a run with no app change never starts a Mac.
 name: release
 
 on:
-  schedule:
-    - cron: "0 19 * * *"
   workflow_dispatch:
 
 concurrency:

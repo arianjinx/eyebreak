@@ -36,7 +36,7 @@ trap cleanup EXIT
 if [ "$mode" = --publish ]; then
   [ "$(git branch --show-current)" = main ] || die "--publish runs on main"
   [ -z "$(git status --porcelain)" ] || die "--publish needs a clean worktree"
-  git fetch --quiet --tags origin main
+  git fetch --quiet --tags origin main || die "git fetch --tags failed; a local tag may point elsewhere than origin's (git fetch --tags shows which)"
   [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "main differs from origin/main; pull or push first"
   last=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)
   app_paths=(apps/app ':(exclude)apps/app/Tests' scripts/bundle.sh scripts/icon.sh)

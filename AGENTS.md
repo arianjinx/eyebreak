@@ -2,7 +2,7 @@
 
 A macOS menubar app for the 20-20-20 rule. After each focus session it covers every screen for a short break. Every third break is a long one. One native Swift binary: AppKit, no SwiftUI, no runtime beside it.
 
-Kind: native Swift, a SwiftPM macOS menu-bar app in `apps/app` of a Bun workspace, because it covers every screen with AppKit windows and follows lock and sleep. Early: there is no `LAUNCH.md`, no launch date and no paying user.
+Kind: native Swift, a SwiftPM macOS menu-bar app in `apps/app` of a Bun workspace, because it covers every screen with AppKit windows and follows lock and sleep. Early: `LAUNCH.md` is at stage 4, with no launch date and no paying user.
 
 - `apps/app/Sources/EyeBreakCore`: the pure core. `BreakTimer` is a state machine (focus, break, paused) driven by `handle(_:at:)`. Time always comes in as an argument. `Readout` turns a timer into text and gives the next moment the title changes.
 - `apps/app/Sources/EyeBreak`: the AppKit shell. It holds one `BreakTimer`, sends it every input (clock, menu, overlay, lock, sleep), and draws the result. It schedules the next tick at `Readout.nextRedraw`: once a minute while the title shows minutes, once a second only in the last minute and during a break, and never while paused.

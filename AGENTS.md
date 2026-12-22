@@ -25,6 +25,7 @@ Kind: native Swift, a SwiftPM macOS menu-bar app in `apps/app` of a Bun workspac
 
 ## Where work runs
 
+- Run `scripts/where` first and say which machine this is. Load the `arianjinx-mode` skill when this session has it.
 - An orb on Linux edits the repo and runs `VERIFY_SKIP_APP=1 scripts/verify.sh`. Export it before a push there, so the pre-push hook skips the app half.
 - The Mac runs the full gate, `scripts/score --app` and `bun run install:app`. Code that needs the Mac waits for a Mac pass.
 

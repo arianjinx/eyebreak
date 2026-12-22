@@ -43,7 +43,7 @@ The first run found that lowering `sessionsPerLongBreak` in Settings left `sessi
 
 ## Coverage record
 
-Sync commit: the last commit that changed this file, `git log -1 --format=%h -- .claude/skills/break-timer-model/SKILL.md`. At that commit the model and the tests describe `BreakTimer.swift` and `Nudges.swift` as they are.
+Sync commit: the last commit that changed this file, `git log -1 --format=%h -- .agents/skills/break-timer-model/SKILL.md`. At that commit the model and the tests describe `BreakTimer.swift` and `Nudges.swift` as they are.
 
 | Code | Model (`spec/BreakTimer.tla`) |
 | --- | --- |
@@ -59,7 +59,7 @@ Sync commit: the last commit that changed this file, `git log -1 --format=%h -- 
 | `PauseReason.isAutomatic` | `Automatic` |
 | `NudgePlan.plan`, `NudgeClock` | property tests only |
 
-Run `git diff $(git log -1 --format=%h -- .claude/skills/break-timer-model/SKILL.md) -- apps/app/Sources/EyeBreakCore/BreakTimer.swift apps/app/Sources/EyeBreakCore/Nudges.swift`. Any change there means the model needs another look.
+Run `git diff $(git log -1 --format=%h -- .agents/skills/break-timer-model/SKILL.md) -- apps/app/Sources/EyeBreakCore/BreakTimer.swift apps/app/Sources/EyeBreakCore/Nudges.swift`. Any change there means the model needs another look.
 
 ## Bounds and what is left out
 

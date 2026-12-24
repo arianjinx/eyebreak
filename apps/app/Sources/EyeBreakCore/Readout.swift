@@ -3,8 +3,10 @@ import Foundation
 /// Text for the menubar and the menu, and the next moment that text changes.
 public enum Readout {
   /// The menubar title: whole minutes, rounded up, above 60 seconds, and seconds from 60 down.
+  /// A break that waits for a hold reads "Due".
   public static func title(_ timer: BreakTimer, at now: Date) -> String {
     if case .paused = timer.phase { return "Paused" }
+    if timer.isWaiting(at: now) { return "Due" }
     let seconds = wholeSeconds(timer.remaining(at: now))
     return seconds > 60 ? "\((seconds + 59) / 60)m" : "\(seconds)s"
   }
@@ -18,6 +20,9 @@ public enum Readout {
       return nil
     case .onBreak(_, _, let ends):
       return ends.addingTimeInterval(-TimeInterval(seconds - 1))
+    case .focus where timer.isWaiting(at: now):
+      if case .grace(let ends) = timer.hold { return ends }
+      return nil
     case .focus(let due, _, _):
       let nextShown = seconds > 60 ? max(60, ((seconds + 59) / 60 - 1) * 60) : seconds - 1
       return due.addingTimeInterval(-TimeInterval(nextShown))

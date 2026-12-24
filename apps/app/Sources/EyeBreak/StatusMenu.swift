@@ -9,6 +9,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
   let menu = NSMenu()
   private let countdown = NSMenuItem()
   private let startNow = NSMenuItem()
+  private let stopWaiting = NSMenuItem()
   private let postpones = [60, 300, 900].map { seconds in
     let entry = NSMenuItem(title: StatusMenu.minutes(seconds / 60), action: #selector(postpone(_:)), keyEquivalent: "")
     entry.tag = seconds
@@ -52,6 +53,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
       .replacingOccurrences(of: "secs", with: "seconds").replacingOccurrences(of: "sec", with: "second")
       .replacingOccurrences(of: "mins", with: "minutes").replacingOccurrences(of: "min", with: "minute")
     switch timer.phase {
+    case .focus where timer.isWaiting(at: now): return "Break due"
     case .focus: return "Break in \(left)"
     case .onBreak: return "On a break, \(left) left"
     case .paused: return "Paused"
@@ -111,6 +113,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     detail.isEnabled = false
     startNow.title = "Start Break Now"
     startNow.action = #selector(startBreak)
+    stopWaiting.action = #selector(ignoreMicrophone)
     pause.action = #selector(togglePause)
     let durations = NSMenu()
     for minutes in [30, 60, 120] {
@@ -131,7 +134,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     postpone.submenu = later
     let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
     settings.target = self
-    let entries: [NSMenuItem] = [countdown, detail, .separator(), startNow, postpone, pause, pauseFor]
+    let entries: [NSMenuItem] = [countdown, detail, .separator(), startNow, stopWaiting, postpone, pause, pauseFor]
     for entry in entries {
       if entry.action != nil { entry.target = self }
       menu.addItem(entry)
@@ -145,11 +148,14 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     var onBreak = false
     var userPaused = false
     switch timer.phase {
+    case .focus where timer.isWaiting(at: now): countdown.title = Self.waitingLine(timer, talkingTo: host.talkingTo)
     case .focus: countdown.title = "Break starts in \(clock)"
     case .onBreak: countdown.title = "Break ends in \(clock)"; onBreak = true
     case .paused(_, _, let reasons): countdown.title = Self.pausedLine(reasons, clock: clock, deadline: timer.nextDeadline, at: now); userPaused = reasons.contains(.user)
     }
     startNow.isEnabled = !onBreak
+    stopWaiting.isHidden = !timer.isWaiting(at: now) || host.talkingTo.isEmpty
+    stopWaiting.title = "Never Wait for \(Self.names(host.talkingTo))"
     for entry in postpones { entry.isEnabled = timer.canPostpone(at: now) }
     pause.title = userPaused ? "Resume" : "Pause"
     pause.isEnabled = !onBreak
@@ -157,6 +163,14 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     detail.title = Self.detailLine(timer, at: now)
     update(timer: timer, at: now)
   }
+
+  /// Why a due break has not started, naming each app on the microphone so one that never lets go is easy to spot.
+  static func waitingLine(_ timer: BreakTimer, talkingTo apps: [MicrophoneApp]) -> String {
+    if !apps.isEmpty { return "Break due · \(names(apps)) \(apps.count == 1 ? "is" : "are") using the microphone" }
+    return timer.hold == .held ? "Break due · waiting while you type" : "Break due · starting in a moment"
+  }
+
+  private static func names(_ apps: [MicrophoneApp]) -> String { apps.map(\.name).formatted(.list(type: .and)) }
 
   /// The second state line: the next break's kind and length, and the focus time so far outside a break.
   static func detailLine(_ timer: BreakTimer, at now: Date) -> String {
@@ -175,6 +189,12 @@ final class StatusMenu: NSObject, NSMenuDelegate {
   }
 
   @objc private func pauseForMinutes(_ sender: NSMenuItem) { host.send(.pauseFor(seconds: sender.tag * 60)) }
+  @objc private func ignoreMicrophone() {
+    var options = host.options
+    options.waitIgnoredApps += host.talkingTo.map(\.id)
+    host.update(options)
+  }
+
   @objc private func startBreak() { host.send(.startBreak) }
   @objc private func postpone(_ sender: NSMenuItem) { host.send(.postpone(seconds: sender.tag)) }
   @objc private func togglePause() { host.run(.togglePause) }

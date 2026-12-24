@@ -6,6 +6,8 @@ import EyeBreakCore
 protocol TimerHost: AnyObject {
   var timer: BreakTimer { get }
   var options: Options { get }
+  /// The apps on the microphone that a due break waits for.
+  var talkingTo: [MicrophoneApp] { get }
   func send(_ event: Event)
   func run(_ command: Command)
   func openSettings()
@@ -20,13 +22,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TimerHost, UNUserNotif
   private var clock: Timer?
   private lazy var statusMenu = StatusMenu(host: self)
   private lazy var overlay = OverlayController(host: self)
-  private lazy var autoPauses = AutoPauses { [weak self] reason, on in self?.send(on ? .pause(reason) : .resume(reason)) }
+  private lazy var autoPauses = AutoPauses(
+    report: { [weak self] reason, on in self?.send(on ? .pause(reason) : .resume(reason)) },
+    microphoneChanged: { [weak self] in
+      self?.engagedUntil = .now
+      self?.updateHold()
+    })
+  var talkingTo: [MicrophoneApp] { autoPauses.talkingTo }
   private lazy var hotKeys = HotKeys()
   private var nudgeClock = NudgeClock()
   private let cards = ReminderCards()
   private var reminderConfigs = ReminderStore.loadAll()
   private var settingsWindow: SettingsWindowController?
-  private var awaySince: Date?
+  private var absence = Absence()
+  private var returnPoll: Timer?
+  /// The last moment a call or a video explained a still keyboard and mouse. Rest starts after it.
+  private var engagedUntil = Date.distantPast
   private var workedOnBreak = false
 
   override init() {
@@ -71,7 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TimerHost, UNUserNotif
     let reminders = ReminderStore.reminders(reminderConfigs)
     let due = nudgeClock.due(timer, reminders: reminders, whilePaused: options.remindersWhilePaused, at: now)
     if case .onBreak = timer.phase { cards.dismissAll() }
-    for kind in due { cards.show(kind, config: reminderConfigs[kind] ?? kind.defaults, options: options) }
+    for kind in due where talkingTo.isEmpty { cards.show(kind, config: reminderConfigs[kind] ?? kind.defaults, options: options) }
     reschedule()
   }
 
@@ -152,6 +163,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TimerHost, UNUserNotif
       Readout.nextRedraw(timer, after: now),
       nudgeClock.next(timer, reminders: reminders, whilePaused: options.remindersWhilePaused, at: now),
       timer.nextDeadline,
+      timer.isWaiting(at: now) && timer.hold == .held && talkingTo.isEmpty ? now.addingTimeInterval(1) : nil,
       breakTime,
       options.workHours?.nextChange(after: now, calendar: .current),
     ]
@@ -170,7 +182,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TimerHost, UNUserNotif
       let working = hours.isWorking(at: .now, calendar: .current)
       if working == timer.pauseReasons.contains(.offHours) { send(working ? .resume(.offHours) : .pause(.offHours)) }
     }
+    if noticeAbsence() { return }
+    updateHold(breakTime: breakTime)
     send(breakTime ? .scheduledBreak : .tick)
+  }
+
+  /// Holds a due break while the person talks or types, and lets it go when they stop.
+  private func updateHold(breakTime: Bool = false) {
+    let typing = options.waitForTyping && timer.waitsForTyping(keyIdle: Effects.keyIdleSeconds(), breakTime: breakTime, at: .now)
+    let busy = typing || !talkingTo.isEmpty
+    if busy != (timer.hold == .held) { send(busy ? .hold : .release) }
+  }
+
+  /// Pauses the timer when nobody has touched the Mac for a while and no call or video explains it.
+  /// It looks only when the timer fires anyway, then checks every few seconds for the return.
+  private func noticeAbsence() -> Bool {
+    let idle = restSeconds()
+    guard options.awayCountsAsBreak, case .focus = timer.phase, idle >= Absence.threshold else { return false }
+    guard !AutoPauses.videoPlaying(ignoring: options.videoIgnoredApps) else {
+      engagedUntil = .now
+      return false
+    }
+    absence.leave(idle: idle, at: .now)
+    let poll = Timer(timeInterval: 5, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.checkReturn() } }
+    poll.tolerance = 1
+    RunLoop.main.add(poll, forMode: .common)
+    returnPoll = poll
+    send(.pause(.away))
+    return true
+  }
+
+  /// How long the person has done nothing at the Mac, not even talk to it or watch it.
+  private func restSeconds() -> TimeInterval {
+    talkingTo.isEmpty ? min(Effects.idleSeconds(), Date.now.timeIntervalSince(engagedUntil)) : 0
+  }
+
+  private func checkReturn() {
+    if Effects.idleSeconds() < 7, timer.pauseReasons.isDisjoint(with: [.locked, .asleep]) { comeBack() }
   }
 
   private func observeLockAndSleep() {
@@ -185,21 +233,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, TimerHost, UNUserNotif
   }
 
   private func leave() {
-    if awaySince == nil { awaySince = .now }
+    absence.leave(idle: restSeconds(), at: .now)
+    returnPoll?.invalidate()
+    returnPoll = nil
   }
 
+  /// Ends the absence once the person can use the Mac again: a wake behind the lock screen is not a return.
   private func comeBack() {
-    guard let since = awaySince else { return }
-    awaySince = nil
-    send(.returned(awaySeconds: Date.now.timeIntervalSince(since)))
+    guard timer.pauseReasons.isDisjoint(with: [.locked, .asleep]) else { return }
+    returnPoll?.invalidate()
+    returnPoll = nil
+    if let away = absence.comeBack(at: .now) { send(.returned(awaySeconds: away)) }
+    send(.resume(.away))
   }
 
   @objc private func locked() { leave(); send(.pause(.locked)) }
-  @objc private func unlocked() { comeBack(); send(.resume(.locked)) }
+  @objc private func unlocked() { send(.resume(.locked)); comeBack() }
   @objc private func willSleep() { leave(); send(.pause(.asleep)) }
-  @objc private func didWake() { comeBack(); send(.resume(.asleep)) }
+  @objc private func didWake() { send(.resume(.asleep)); comeBack() }
   @objc private func screensSlept() { leave() }
-  @objc private func screensWoke() {
-    if !timer.pauseReasons.contains(.locked) { comeBack() }
-  }
+  @objc private func screensWoke() { comeBack() }
 }

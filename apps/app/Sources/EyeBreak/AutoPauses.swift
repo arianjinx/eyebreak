@@ -1,5 +1,4 @@
 import AppKit
-import CoreAudio
 import EventKit
 import EyeBreakCore
 import IOKit.pwr_mgt
@@ -14,17 +13,22 @@ final class AutoPauses {
   private var calendarTimer: Timer?
   private var frontObserver: NSObjectProtocol?
   private var calendarObserver: NSObjectProtocol?
-  private var microphones = Microphones()
+  private let microphones = Microphones()
+  private var audioReady = false
+  /// The apps a due break waits for: those recording now, except the ones the person said not to wait for.
+  private(set) var talkingTo: [MicrophoneApp] = []
+  private let microphoneChanged: () -> Void
   private lazy var events = EKEventStore()
   private var calendarAccess = false
 
-  init(report: @escaping (PauseReason, Bool) -> Void) {
+  init(report: @escaping (PauseReason, Bool) -> Void, microphoneChanged: @escaping () -> Void) {
     self.report = report
+    self.microphoneChanged = microphoneChanged
   }
 
   func apply(_ new: Options) {
     options = new
-    microphones.watch(new.pauseForMeetings) { [weak self] in self?.checkMicrophones() }
+    applyMicrophones()
     let frontWanted = new.pauseForGames || !new.pauseApps.isEmpty
     if frontWanted, frontObserver == nil {
       frontObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -45,7 +49,6 @@ final class AutoPauses {
       poll = nil
     }
     applyCalendar()
-    checkMicrophones()
     checkFront()
     checkPolled()
   }
@@ -56,8 +59,26 @@ final class AutoPauses {
     report(reason, on)
   }
 
+  private func applyMicrophones() {
+    let wanted = options.pauseForMeetings || options.waitForMicrophone
+    guard wanted, !audioReady else {
+      microphones.watch(wanted) { [weak self] in self?.checkMicrophones() }
+      return checkMicrophones()
+    }
+    Task { [weak self] in
+      await Microphones.warm()
+      guard let self, !self.audioReady else { return }
+      self.audioReady = true
+      self.applyMicrophones()
+    }
+  }
+
   private func checkMicrophones() {
-    set(.meeting, options.pauseForMeetings && microphones.inUse(ignoring: options.ignoredMicrophones))
+    set(.meeting, options.pauseForMeetings && !microphones.apps(ignoring: options.ignoredMicrophones).isEmpty)
+    let talking = options.waitForMicrophone ? microphones.apps().filter { !options.waitIgnoredApps.contains($0.id) } : []
+    guard talking != talkingTo else { return }
+    talkingTo = talking
+    microphoneChanged()
   }
 
   private func checkFront() {
@@ -157,74 +178,5 @@ enum CalendarBusy {
 
   static func nextChange(_ spans: [(Date, Date)], after now: Date) -> Date? {
     spans.flatMap { [$0.0, $0.1] }.filter { $0 > now }.min()
-  }
-}
-
-/// Input devices and whether any app records from one, through CoreAudio's change listeners.
-struct Microphones {
-  struct Device { let id: AudioObjectID; let name: String }
-
-  private var listening: [AudioObjectID] = []
-  private var onChange: (() -> Void)?
-  private var block: AudioObjectPropertyListenerBlock?
-
-  mutating func watch(_ on: Bool, onChange: @escaping () -> Void) {
-    for id in listening { remove(id) }
-    listening = []
-    self.onChange = nil
-    guard on else { return }
-    self.onChange = onChange
-    let callback: AudioObjectPropertyListenerBlock = { _, _ in DispatchQueue.main.async { MainActor.assumeIsolated { onChange() } } }
-    block = callback
-    var list = Self.address(kAudioHardwarePropertyDevices)
-    AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &list, .main, callback)
-    listening = [AudioObjectID(kAudioObjectSystemObject)] + Self.devices().map(\.id)
-    for device in Self.devices() {
-      var running = Self.address(kAudioDevicePropertyDeviceIsRunningSomewhere)
-      AudioObjectAddPropertyListenerBlock(device.id, &running, .main, callback)
-    }
-  }
-
-  private func remove(_ id: AudioObjectID) {
-    guard let block else { return }
-    var address = Self.address(id == AudioObjectID(kAudioObjectSystemObject) ? kAudioHardwarePropertyDevices : kAudioDevicePropertyDeviceIsRunningSomewhere)
-    AudioObjectRemovePropertyListenerBlock(id, &address, .main, block)
-  }
-
-  func inUse(ignoring ignored: [String]) -> Bool {
-    Self.devices().contains { device in
-      guard !ignored.contains(device.name) else { return false }
-      var running: UInt32 = 0
-      var size = UInt32(MemoryLayout<UInt32>.size)
-      var address = Self.address(kAudioDevicePropertyDeviceIsRunningSomewhere)
-      return AudioObjectGetPropertyData(device.id, &address, 0, nil, &size, &running) == noErr && running != 0
-    }
-  }
-
-  static func devices() -> [Device] {
-    var address = address(kAudioHardwarePropertyDevices)
-    var size: UInt32 = 0
-    guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size) == noErr else { return [] }
-    var ids = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
-    guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &ids) == noErr else { return [] }
-    return ids.filter(hasInput).map { Device(id: $0, name: name(of: $0)) }
-  }
-
-  private static func hasInput(_ id: AudioObjectID) -> Bool {
-    var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyStreams, mScope: kAudioObjectPropertyScopeInput, mElement: kAudioObjectPropertyElementMain)
-    var size: UInt32 = 0
-    return AudioObjectGetPropertyDataSize(id, &address, 0, nil, &size) == noErr && size > 0
-  }
-
-  private static func name(of id: AudioObjectID) -> String {
-    var address = address(kAudioObjectPropertyName)
-    var name: Unmanaged<CFString>?
-    var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
-    guard AudioObjectGetPropertyData(id, &address, 0, nil, &size, &name) == noErr, let name else { return "Microphone" }
-    return name.takeRetainedValue() as String
-  }
-
-  private static func address(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
-    AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
   }
 }

@@ -98,7 +98,7 @@ enum OptionTabs {
     .section("Before a break"),
     .number("Warn", unit: "seconds", \.warningSeconds, 0...60),
     .clockTimes("Also break at", \.breakTimes),
-    .toggle("Time away from the Mac counts as a break", \.awayCountsAsBreak, detail: "When you are away at least as long as the next break."),
+    .toggle("Time away from the Mac counts as a break", \.awayCountsAsBreak, detail: "When you are away at least as long as the next break. After 3 minutes with no input, the timer waits for you."),
     .section("Menu bar"),
     .toggle("Show a large countdown instead of the menu", \.popover, detail: "Right-click the menu bar icon for the menu."),
     .section("Keyboard"),
@@ -143,6 +143,10 @@ enum OptionTabs {
   ]
 
   static let pausing: [OptionRow] = [
+    .section("Hold a due break"),
+    .toggle("While the microphone is in use", \.waitForMicrophone, detail: "The timer keeps counting. The break starts once the microphone has been off for 5 seconds."),
+    .under(\.waitForMicrophone, .apps("Except by", \.waitIgnoredApps)),
+    .toggle("While I am typing", \.waitForTyping, detail: "For up to a minute."),
     .section("Pause automatically"),
     .toggle("During calls", \.pauseForMeetings, detail: "While any microphone is in use."),
     .under(\.pauseForMeetings, .tokens("Except", placeholder: "Microphone names", \.ignoredMicrophones, .microphones)),

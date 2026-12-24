@@ -45,6 +45,9 @@ struct Options: Equatable {
   var lockButton = true
   var breakTimes: [Int] = []
 
+  var waitForMicrophone = true
+  var waitIgnoredApps: [String] = []
+  var waitForTyping = true
   var pauseForMeetings = false
   var ignoredMicrophones: [String] = []
   var pauseForVideo = false
@@ -134,6 +137,9 @@ enum OptionsStore {
     ("escapeAction", .escape(\.escapeAction)),
     ("lockButton", .bool(\.lockButton)),
     ("breakTimes", .ints(\.breakTimes)),
+    ("waitForMicrophone", .bool(\.waitForMicrophone)),
+    ("waitIgnoredApps", .strings(\.waitIgnoredApps)),
+    ("waitForTyping", .bool(\.waitForTyping)),
     ("pauseForMeetings", .bool(\.pauseForMeetings)),
     ("ignoredMicrophones", .strings(\.ignoredMicrophones)),
     ("pauseForVideo", .bool(\.pauseForVideo)),

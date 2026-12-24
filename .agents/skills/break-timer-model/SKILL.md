@@ -13,7 +13,7 @@ description: Model-check and property-test the EyeBreak break timer (BreakTimer 
 ## Run
 
 ```sh
-scripts/fv                                  # TLC: safety, liveness, known finding. About 30 s on an M4.
+scripts/fv                                  # TLC: safety, liveness, known finding. A few minutes.
 swift test --package-path apps/app --filter TimerProperties         # the property tests. About 1 s.
 ```
 
@@ -33,6 +33,8 @@ swift test --package-path apps/app --filter TimerProperties         # the proper
 | `PostponeWithinLimits` | A postpone is granted only outside a break and under both the session and the day limit in force. | Breaks can be postponed forever. |
 | `SkipFollowsRule` | Skip ends a break only as `SkipRule` allows. | A firm break can be skipped. |
 | `AwayCountsOnlyWhenLongEnough` | `returned(awaySeconds:)` counts as a break only when `awayCountsAsBreak` is on, no break runs, and the time away lasted the upcoming break. | A short trip away skips a long break. |
+| `NoUnaskedBreakWhileHeld` | While held or in the grace period, only `startBreak` or `startLongBreak` starts a break. | A break covers the screen in the middle of dictation. |
+| `ReleasedBreakStarts` (liveness, `spec/Live.cfg`) | Once nothing holds it and only time passes, a focusing timer reaches a break. | One microphone use stops breaks for good. |
 | `TimedPauseEnds` (liveness, `spec/Live.cfg`) | Once only timed reasons (`pauseFor`, `cooldown`) hold the pause and only time passes, the timer runs again. | The timer stays paused forever. |
 
 The property tests check all of these on the real code, plus: `focusElapsed` never falls inside one focus session (a session ends at a break, `restart`, or time away counted as a break). Every `sessionsPerLongBreak`-th break taken is long. A scheduled break starts only in focus. A `pauseFor` deadline is now plus its seconds. A pause held only by timed reasons ends on one tick at its last deadline. Reminder plans stay inside the session, with no two marks (the session start, each reminder, the break) closer than `NudgePlan.cardSeconds`. The walks also record that they reached each interesting case: cooldown, a user deadline, a skip refused and allowed, time away counted, a postpone refused by the day limit, and a pause held only by timed reasons.
@@ -48,7 +50,8 @@ Sync commit: the last commit that changed this file, `git log -1 --format=%h -- 
 | Code | Model (`spec/BreakTimer.tla`) |
 | --- | --- |
 | `BreakTimer.handle(_:at:)`, every `Event` case | `Handle(s, e)`, one `CASE` arm per event |
-| `beginBreak`, `endBreak`, `endSession` | `BeginBreak`, `EndBreak`, `EndSession` |
+| `beginBreak`, `endBreak`, `endSession`, `endSession(away:)` | `BeginBreak`, `EndBreak`, `EndSession`, `EndAway` |
+| `hold`, `holdsBreaks(at:)` | the `hold` field; `Advance` ends the grace period |
 | `upcomingBreak`, `countsAsBreak` | `Upcoming`, `CountsAsBreak` |
 | `drop`, `pause(_:at:)`, `resume(_:at:)` | `Drop`, `PauseIn`, `Pause`, `Resume` |
 | `tick(at:)` in `.paused` | `ResumeEach` |
@@ -63,10 +66,10 @@ Run `git diff $(git log -1 --format=%h -- .agents/skills/break-timer-model/SKILL
 
 ## Bounds and what is left out
 
-- One TLA+ time unit is one second step. Focus is 1 or 2 units, a short break 1, a long break 2, a cooldown 0 or 1 (2 in `Live.cfg`), `pauseFor` 2, `postpone` 1, time away 1 or 2. `sessionsPerLongBreak` is 1 or 2. Postpone limits are nil or 1. A step that would push remaining focus past 3 or a postpone count past 2 is not explored.
+- One TLA+ time unit is one second step. Focus is 1 or 2 units, a short break 1, a long break 2, a cooldown 0 or 1 (2 in `Live.cfg`), `pauseFor` 2, `postpone` 1, time away 1 or 2, the grace period after a hold 1. `sessionsPerLongBreak` is 1 or 2. Postpone limits are nil or 1. A step that would push remaining focus past 3 or a postpone count past 2 is not explored.
 - The rules (`skip`, `awayCountsAsBreak`, `cooldownSeconds`, both postpone limits) are picked at start and stay fixed. `updateSettings` changes only `focusSeconds` and `sessionsPerLongBreak`. The property tests change everything, but `sessionsPerLongBreak` only goes up there because of the known finding.
-- Reasons are reduced by symmetry: `asleep` and `offHours` take exactly the branches of `locked`. The seven automatic reasons take the branches of `meeting` and `video`. `pause(.cooldown)` is never sent, because the app never sends it.
-- Ticks come on time in the model: remaining focus stops at 0. Late ticks, fractional seconds, day changes from the real calendar, and `warningSeconds` are covered only by the property tests.
+- Reasons are reduced by symmetry: `asleep`, `away` and `offHours` take exactly the branches of `locked`. The seven automatic reasons take the branches of `meeting` and `video`. `pause(.cooldown)` is never sent, because the app never sends it.
+- Ticks come on time in the model: remaining focus stops at 0. Late ticks, fractional seconds, day changes from the real calendar, and `warningSeconds` are covered only by the property tests. `waitsForTyping` and `Absence` have unit tests only.
 - The AppKit shell in `apps/app/Sources/EyeBreak` is not covered: what it sends, and when it schedules ticks.
 - The liveness check assumes ticks and time keep coming (weak fairness on `Tick` and `Advance`), and that nothing else happens once the pause holds only timed reasons (`quiet`).
 

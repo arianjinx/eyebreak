@@ -9,6 +9,7 @@ func shellAt(_ seconds: TimeInterval) -> Date { shellStart.addingTimeInterval(se
 final class FakeHost: TimerHost {
   var timer: BreakTimer
   var options = Options()
+  var talkingTo: [MicrophoneApp] = []
   var commands: [Command] = []
   var updates: [Options] = []
 
@@ -36,7 +37,7 @@ func suite() -> UserDefaults {
     status.menuNeedsUpdate(status.menu)
     status.menuWillOpen(status.menu)
     defer { status.menuDidClose(status.menu) }
-    let titles = status.menu.items.filter { !$0.isSeparatorItem }.map(\.title)
+    let titles = status.menu.items.filter { !$0.isSeparatorItem && !($0.isHidden && $0.title.hasPrefix("Never Wait")) }.map(\.title)
     let expected = [
       "Break starts in", "Short break · 20 secs · focused", "Start Break Now", "Postpone", "Pause", "Pause for", "Settings…", "Start at Login", "About", "Quit",
     ]
@@ -64,6 +65,22 @@ func suite() -> UserDefaults {
     let line = StatusMenu.pausedLine([.user], clock: "12:00", deadline: shellAt(1800), at: shellStart)
     #expect(line == "Paused · 12:00 left · resumes in 30:00")
     #expect(StatusMenu.pausedLine([.meeting], clock: "05:00", deadline: nil, at: shellStart) == "Paused · 05:00 left · for a call or meeting")
+  }
+
+  @Test func aHeldBreakNamesTheAppAndCanStopWaitingForIt() throws {
+    let host = FakeHost(timer: BreakTimer(now: .now.addingTimeInterval(-1300)))
+    host.send(.hold)
+    host.talkingTo = [MicrophoneApp(id: "com.example.talk", name: "Talk")]
+    let status = StatusMenu(host: host)
+    status.menuNeedsUpdate(status.menu)
+    status.menuWillOpen(status.menu)
+    defer { status.menuDidClose(status.menu) }
+    #expect(status.item.button?.title == " Due")
+    #expect(status.menu.items.first?.title == "Break due · Talk is using the microphone")
+    let ignore = try #require(status.menu.items.firstIndex { $0.title == "Never Wait for Talk" })
+    #expect(!status.menu.items[ignore].isHidden)
+    status.menu.performActionForItem(at: ignore)
+    #expect(host.updates.last?.waitIgnoredApps == ["com.example.talk"])
   }
 
   @Test func theSecondStateLineDropsTheFocusTimeOnABreak() {

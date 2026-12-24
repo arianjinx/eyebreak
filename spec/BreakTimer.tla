@@ -23,7 +23,7 @@ CONSTANTS
 
 NoDl == -1
 
-(* PauseReason, reduced by symmetry: asleep and offHours take the same branches as  *)
+(* PauseReason, reduced by symmetry: asleep, away, offHours take the same branches as  *)
 (* locked (not automatic, not user, not cooldown); the five other automatic reasons *)
 (* take the same branches as meeting and video. Two automatic ones are kept so one  *)
 (* can end while another stays.                                                     *)
@@ -120,7 +120,7 @@ Apply(s, u) ==
 
 Handle(s, e) ==
   CASE e.name = "tick" ->
-         CASE s.phase = "focus" /\ s.rem = 0 -> BeginBreak(s, Upcoming(s))
+         CASE s.phase = "focus" /\ s.rem = 0 /\ s.hold = "free" -> BeginBreak(s, Upcoming(s))
            [] s.phase = "onBreak" /\ s.rem = 0 -> EndBreak(s)
            [] s.phase = "paused" -> ResumeEach(s, {r \in DlKeys(s) : s.dl[r] = 0})
            [] OTHER -> s
@@ -129,7 +129,8 @@ Handle(s, e) ==
     [] e.name = "restart" ->
          IF s.phase = "paused" THEN [s EXCEPT !.psess = 0, !.rem = s.focus, !.elapsed = 0]
          ELSE Fresh([s EXCEPT !.dl = NoDeadlines, !.age = 0, !.psess = 0])
-    [] e.name = "scheduledBreak" -> IF s.phase = "focus" THEN BeginBreak(s, Upcoming(s)) ELSE s
+    [] e.name = "scheduledBreak" -> IF s.phase # "focus" THEN s
+         ELSE IF s.hold = "free" THEN BeginBreak(s, Upcoming(s)) ELSE [s EXCEPT !.rem = 0]
     [] e.name = "skipBreak" -> IF CanSkip(s) THEN EndBreak(s) ELSE s
     [] e.name = "postpone" ->
          IF ~CanPostpone(s) THEN s
@@ -143,6 +144,8 @@ Handle(s, e) ==
                 [] s.phase = "paused" -> [EndAway(s, e.n) EXCEPT !.rem = s.focus, !.elapsed = 0]
                 [] OTHER -> s
     [] e.name = "updateSettings" -> Apply(s, e.u)
+    [] e.name = "hold" -> [s EXCEPT !.hold = "held"]
+    [] e.name = "release" -> IF s.hold = "held" THEN [s EXCEPT !.hold = "grace"] ELSE s
 
 RuleChoices ==
   [skip : SkipChoices, away : BOOLEAN, cool : CooldownChoices, limS : SessionLimitChoices, limD : DayLimitChoices]
@@ -153,7 +156,7 @@ SettingsChoices(s) ==
      f \in FocusChoices, n \in SessionChoices}
 
 Events ==
-  {[name |-> n] : n \in {"tick", "startBreak", "startLongBreak", "restart", "scheduledBreak", "skipBreak"}}
+  {[name |-> n] : n \in {"tick", "startBreak", "startLongBreak", "restart", "scheduledBreak", "skipBreak", "hold", "release"}}
   \cup {[name |-> "postpone", n |-> x] : x \in PostponeChoices}
   \cup {[name |-> "pause", r |-> x] : x \in ShellReasons}
   \cup {[name |-> "pauseFor", n |-> x] : x \in PauseForChoices}
@@ -164,7 +167,7 @@ Events ==
 Init ==
   /\ \E u \in RuleChoices :
        t = [phase |-> "focus", kind |-> "short", rem |-> MaxFocus, elapsed |-> 0, done |-> 0,
-            reasons |-> {}, dl |-> NoDeadlines, age |-> 0, psess |-> 0, pday |-> 0, sameDay |-> FALSE,
+            reasons |-> {}, dl |-> NoDeadlines, age |-> 0, psess |-> 0, pday |-> 0, sameDay |-> FALSE, hold |-> "free",
             focus |-> MaxFocus, spl |-> CHOOSE x \in SessionChoices : \A y \in SessionChoices : x >= y,
             skip |-> u.skip, away |-> u.away, cool |-> u.cool, limS |-> u.limS, limD |-> u.limD]
   /\ ev = [name |-> "init"]
@@ -193,11 +196,13 @@ Tick == Step([name |-> "tick"]) /\ UNCHANGED quiet
 (* One unit of time passes. Focus counts down and focus time counts up, a break   *)
 (* counts down, and a paused timer counts its deadlines down. Ticks come on time: *)
 (* remaining stops at 0 instead of going late. Focus time stops at the largest     *)
-(* focusSeconds, which is exact for updateSettings, its only reader.               *)
+(* focusSeconds, which is exact for updateSettings, its only reader. The grace     *)
+(* period after a hold lasts one unit.                                             *)
 Advance ==
   /\ t' = [t EXCEPT
        !.rem = IF t.phase = "paused" THEN t.rem ELSE Max(0, t.rem - 1),
        !.elapsed = IF t.phase = "focus" THEN Min(t.elapsed + 1, MaxFocus) ELSE t.elapsed,
+       !.hold = IF t.hold = "grace" THEN "free" ELSE t.hold,
        !.age = IF t.phase = "onBreak" THEN Min(t.age + 1, SkipAfter) ELSE t.age,
        !.dl = [r \in Reasons |-> IF t.dl[r] = NoDl THEN NoDl ELSE Max(0, t.dl[r] - 1)]]
   /\ ev' = [name |-> "advance"]
@@ -262,6 +267,14 @@ AwayCountsOnlyWhenLongEnough ==
         /\ t.away
         /\ t.phase # "onBreak"
         /\ ev'.n >= Seconds(Upcoming(t)) ]_vars
+
+NoUnaskedBreakWhileHeld ==
+  [][ (t.phase # "onBreak" /\ t'.phase = "onBreak" /\ t.hold # "free") =>
+        ev'.name \in {"startBreak", "startLongBreak"} ]_vars
+
+(* Liveness: once nothing holds it and nothing else happens, a break starts. *)
+ReleasedBreakStarts ==
+  [](quiet /\ t.phase = "focus" /\ t.hold # "held" => <>(t.phase = "onBreak"))
 
 (* Liveness: once only timed reasons hold the pause and nothing else happens, *)
 (* the timer runs again.                                                       *)

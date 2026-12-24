@@ -53,7 +53,9 @@ struct SplitMix {
   mutating func event(_ timer: BreakTimer) -> Event {
     let shellReasons = PauseReason.allCases.filter { $0 != .cooldown }
     switch below(100) {
-    case 0..<28: return .tick
+    case 0..<20: return .tick
+    case 20..<24: return .hold
+    case 24..<28: return .release
     case 28..<31: return .startBreak
     case 31..<33: return .startLongBreak
     case 33..<36: return .restart
@@ -81,6 +83,8 @@ struct Walk {
   var breaksSinceLong = 0
   var lastElapsed: TimeInterval = 0
   var breakBegan: Date?
+  var held = false
+  var releasedAt: Date?
   var grantsThisSession = 0
   var grantsByDay: [Date: Int] = [:]
 
@@ -120,6 +124,7 @@ struct Walk {
     checkPauseShape(onBreak: onBreak)
     checkCooldown(before)
     checkUserPause(before, event)
+    checkHold(before, event, wasOnBreak: wasOnBreak, onBreak: onBreak)
     checkEvent(before, event, wasOnBreak: wasOnBreak, onBreak: onBreak)
     let returnedCounted = checkReturned(before, event, wasOnBreak: wasOnBreak)
     let restarted = event == .restart
@@ -170,6 +175,26 @@ struct Walk {
     expect(byUser, "a user pause ends only by the user or its own deadline, never by a lock, sleep or automatic resume")
   }
 
+  func holdsBreaks() -> Bool { held || releasedAt.map { now < $0.addingTimeInterval(5) } ?? false }
+
+  mutating func checkHold(_ before: BreakTimer, _ event: Event, wasOnBreak: Bool, onBreak: Bool) {
+    switch event {
+    case .hold:
+      held = true
+      releasedAt = nil
+    case .release where held:
+      held = false
+      releasedAt = now
+    case .tick, .scheduledBreak:
+      if holdsBreaks() { expect(wasOnBreak || !onBreak, "no break starts on its own while held or within 5 s of the release") }
+      if case .focus(let due, _, _) = before.phase, event == .tick, now >= due {
+        seen.insert(holdsBreaks() ? "break waited" : "break started")
+        expect(onBreak != holdsBreaks(), "a due break starts on a tick exactly when nothing holds it")
+      }
+    default: break
+    }
+  }
+
   mutating func checkEvent(_ before: BreakTimer, _ event: Event, wasOnBreak: Bool, onBreak: Bool) {
     switch event {
     case .pause(let reason):
@@ -180,7 +205,7 @@ struct Walk {
     case .scheduledBreak:
       let focused: Bool
       if case .focus = before.phase { focused = true } else { focused = false }
-      expect(onBreak == (focused || wasOnBreak), "a scheduled break starts only while focus runs")
+      expect(onBreak == (focused && !holdsBreaks() || wasOnBreak), "a scheduled break starts only while focus runs and nothing holds it")
     case .skipBreak where wasOnBreak:
       let allowed: Bool
       switch before.settings.rules.skip {
@@ -285,6 +310,7 @@ struct Walk {
     let wanted: Set<String> = [
       "cooldown", "user deadline", "skip allowed", "skip refused", "away counted",
       "postpone granted", "postpone refused", "day limit hit", "only timed reasons",
+      "break waited", "break started",
     ]
     #expect(wanted.subtracting(seen).isEmpty, "the walks never reached \(wanted.subtracting(seen).sorted())")
   }

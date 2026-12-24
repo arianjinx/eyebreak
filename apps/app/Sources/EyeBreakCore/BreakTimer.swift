@@ -72,6 +72,8 @@ public enum BreakKind: Equatable, Sendable {
 /// Why the timer stopped. The timer runs again only when every reason is gone.
 public enum PauseReason: Hashable, Sendable, CaseIterable {
   case user, locked, asleep
+  /// Nobody has touched the Mac for a while, with the screen still on.
+  case away
   case meeting, video, screenShare, game, app, calendar, focusMode
   case offHours
   /// The short wait after the last automatic pause ends.
@@ -81,7 +83,7 @@ public enum PauseReason: Hashable, Sendable, CaseIterable {
   public var isAutomatic: Bool {
     switch self {
     case .meeting, .video, .screenShare, .game, .app, .calendar, .focusMode: true
-    case .user, .locked, .asleep, .offHours, .cooldown: false
+    case .user, .locked, .asleep, .away, .offHours, .cooldown: false
     }
   }
 }
@@ -109,6 +111,18 @@ public enum Event: Equatable, Sendable {
   /// The person came back after `seconds` away from the Mac.
   case returned(awaySeconds: TimeInterval)
   case updateSettings(Settings)
+  /// The person is busy in a way a break must not cut off, such as talking into the microphone.
+  /// Focus keeps counting, and a due break waits.
+  case hold
+  /// The person is free again. A due break waits `BreakTimer.graceSeconds` more, in case they are not done.
+  case release
+}
+
+/// Whether a due break may start. It stands beside the phase, so a hold outlives pauses and sessions.
+public enum Hold: Equatable, Sendable {
+  case free
+  case held
+  case grace(ends: Date)
 }
 
 /// The focus and break cycle. It never reads the clock: every event comes with the time it happened.
@@ -116,10 +130,14 @@ public struct BreakTimer: Equatable, Sendable {
   public private(set) var settings: Settings
   public private(set) var phase: Phase
   public private(set) var sessionsDone: Int
+  public private(set) var hold = Hold.free
   /// Pause reasons that end on their own, and when. Every key is also a reason of the paused phase.
   public private(set) var deadlines: [PauseReason: Date] = [:]
   public private(set) var postponesThisSession = 0
   public private(set) var postponesToday = 0
+  /// How long the hold must stay released before a due break starts.
+  public static let graceSeconds: TimeInterval = 5
+  public static let typingLimit: TimeInterval = 60
   private var postponeDay = 0
   private let calendar: Calendar
 
@@ -162,6 +180,27 @@ public struct BreakTimer: Equatable, Sendable {
   /// The next moment a pause ends on its own.
   public var nextDeadline: Date? { deadlines.values.min() }
 
+  /// Whether a break is due but waits for a hold or its grace period.
+  public func isWaiting(at now: Date) -> Bool {
+    guard case .focus(let due, _, _) = phase, now >= due else { return false }
+    return holdsBreaks(at: now)
+  }
+
+  private func holdsBreaks(at now: Date) -> Bool {
+    switch hold {
+    case .free: false
+    case .held: true
+    case .grace(let ends): now < ends
+    }
+  }
+
+  /// Whether a due break should wait for the person to finish typing: a key went down in the last 2 seconds,
+  /// and the break is at most `typingLimit` late.
+  public func waitsForTyping(keyIdle: TimeInterval, breakTime: Bool = false, at now: Date) -> Bool {
+    guard case .focus(let due, _, _) = phase, breakTime || now >= due else { return false }
+    return keyIdle < 2 && now.timeIntervalSince(due) < Self.typingLimit
+  }
+
   /// Seconds left of the warning before a break, or nil outside it.
   public func warning(at now: Date) -> TimeInterval? {
     guard settings.warningSeconds > 0, case .focus = phase else { return nil }
@@ -202,7 +241,7 @@ public struct BreakTimer: Equatable, Sendable {
     case .restart:
       restart(at: now)
     case .scheduledBreak:
-      if case .focus = phase { beginBreak(at: now) }
+      scheduledBreak(at: now)
     case .skipBreak:
       if canSkip(at: now) { endBreak(at: now) }
     case .postpone(let seconds):
@@ -218,12 +257,23 @@ public struct BreakTimer: Equatable, Sendable {
       returned(away: away, at: now)
     case .updateSettings(let new):
       apply(new, at: now)
+    case .hold:
+      hold = .held
+    case .release:
+      if hold == .held { hold = .grace(ends: now.addingTimeInterval(Self.graceSeconds)) }
     }
+  }
+
+  /// Starts the break, or makes it due now when a hold is on.
+  private mutating func scheduledBreak(at now: Date) {
+    guard case .focus(let due, let before, let since) = phase else { return }
+    guard holdsBreaks(at: now) else { return beginBreak(at: now) }
+    phase = .focus(due: min(due, now), elapsedBefore: before, since: since)
   }
 
   private mutating func tick(at now: Date) {
     switch phase {
-    case .focus(let due, _, _) where now >= due:
+    case .focus(let due, _, _) where now >= due && !holdsBreaks(at: now):
       beginBreak(at: now)
     case .onBreak(_, _, let ends) where now >= ends:
       endBreak(at: now)

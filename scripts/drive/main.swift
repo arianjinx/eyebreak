@@ -9,6 +9,7 @@ app.setActivationPolicy(.accessory)
 final class Host: TimerHost {
   var timer: BreakTimer
   var options = Options()
+  var talkingTo: [MicrophoneApp] = []
   init(_ timer: BreakTimer) { self.timer = timer }
   func send(_ event: Event) {}
   func run(_ command: Command) {}
@@ -18,8 +19,8 @@ final class Host: TimerHost {
 
 let now = Date()
 
-func timer(_ events: [Event]) -> BreakTimer {
-  var timer = BreakTimer(settings: .standard, now: now)
+func timer(_ events: [Event], startedAt start: Date = now) -> BreakTimer {
+  var timer = BreakTimer(settings: .standard, now: start)
   for event in events { timer.handle(event, at: now) }
   return timer
 }
@@ -29,6 +30,7 @@ let states: [(String, BreakTimer, Date)] = [
   ("focus, last minute", timer([]), now.addingTimeInterval(19 * 60 + 15)),
   ("short break", timer([.startBreak]), now),
   ("long break", timer([.startLongBreak]), now),
+  ("due, microphone in use", timer([.hold], startedAt: now.addingTimeInterval(-20 * 60)), now),
   ("paused", timer([.pause(.user)]), now),
   ("paused for a meeting", timer([.pause(.meeting)]), now),
   ("paused for 30 minutes", timer([.pauseFor(seconds: 1800)]), now),
@@ -101,6 +103,7 @@ func glyph(_ directory: String) {
 func menus() {
   for (name, timer, _) in states where !name.contains("last minute") {
     let host = Host(timer)
+    if timer.isWaiting(at: now) { host.talkingTo = [MicrophoneApp(id: "com.example.talk", name: "Talk")] }
     let status = StatusMenu(host: host)
     status.menuNeedsUpdate(status.menu)
     status.menuWillOpen(status.menu)

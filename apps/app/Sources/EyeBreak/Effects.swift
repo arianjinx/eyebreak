@@ -88,6 +88,11 @@ enum Effects {
     try? process.run()
   }
 
+  /// Seconds since the last key press.
+  static func keyIdleSeconds() -> TimeInterval {
+    CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
+  }
+
   /// Seconds since the last key press, click or mouse move.
   static func idleSeconds() -> TimeInterval {
     CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
@@ -100,6 +105,7 @@ extension PauseReason {
     case .user: "you"
     case .locked: "a locked screen"
     case .asleep: "sleep"
+    case .away: "time away"
     case .meeting: "a call or meeting"
     case .video: "a video"
     case .screenShare: "a shared screen"

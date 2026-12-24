@@ -8,7 +8,9 @@ macOS menu bar app that reminds you to rest your eyes every 20 minutes. One nati
 
 EyeBreak follows the 20-20-20 rule. After 20 minutes of focus, it covers every screen for a 20-second break, so you look at something about 20 feet away. Every third break is a 5-minute long break. The menu bar shows the time left until the next break, and small cards remind you to blink and to sit up straight in between.
 
-The timer pauses while the screen is locked or the Mac sleeps. It can also pause on its own during calls, videos, screen sharing, games, the apps you pick, calendar events or a Focus.
+A due break waits while an app is using the microphone, such as during dictation or a call, and starts once the microphone has been off for 5 seconds. It also waits up to a minute while you type. If one app never lets go of the microphone, the menu names it and offers to stop waiting for it.
+
+The timer pauses while the screen is locked, the Mac sleeps, or nobody has touched it for 3 minutes. Time away counts as rest, and 5 minutes or more counts as the long break. The timer can also pause on its own during calls, videos, screen sharing, games, the apps you pick, calendar events or a Focus.
 
 ## Install
 
@@ -31,6 +33,7 @@ Settings… changes the durations, the reminders and when EyeBreak pauses on its
 | Long break | 5 minutes |
 | Long break after | every 3 breaks |
 | Blink and posture reminders | On |
+| Hold a due break while the microphone is in use or you type | On |
 
 ## Permissions
 
@@ -41,7 +44,7 @@ EyeBreak asks for each permission only when you turn on the setting that needs i
 | Notifications | When you turn on a notification setting | To tell you when a break starts or ends. |
 | Calendars | When you turn on pausing during calendar events | To read the times of events in the calendars you pick. It reads nothing else and keeps nothing. |
 
-EyeBreak makes no network connections.
+EyeBreak sees which app uses the microphone without opening it, so it needs no microphone permission. It makes no network connections.
 
 ## Uninstall
 

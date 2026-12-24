@@ -4,7 +4,7 @@ A macOS menubar app for the 20-20-20 rule. After each focus session it covers ev
 
 Kind: desktop app in native Swift, a SwiftPM macOS menu-bar app in `apps/app` of a Bun workspace, because it covers every screen with AppKit windows and follows lock and sleep. Early: `LAUNCH.md` is at stage 4, with no launch date and no paying user.
 
-- `apps/app/Sources/EyeBreakCore`: the pure core. `BreakTimer` is a state machine (focus, break, paused) driven by `handle(_:at:)`. Time always comes in as an argument. `Readout` turns a timer into text and gives the next moment the title changes.
+- `apps/app/Sources/EyeBreakCore`: the pure core. `BreakTimer` is a state machine (focus, break, paused) driven by `handle(_:at:)`. Its `hold` stands beside the phase: focus keeps counting, and a due break waits until 5 seconds after the release. `Absence` measures time away from the last input. Time always comes in as an argument. `Readout` turns a timer into text and gives the next moment the title changes.
 - `apps/app/Sources/EyeBreak`: the AppKit shell. It holds one `BreakTimer`, sends it every input (clock, menu, overlay, lock, sleep), and draws the result. It schedules the next tick at `Readout.nextRedraw`: once a minute while the title shows minutes, once a second only in the last minute and during a break, and never while paused.
 - Settings live in UserDefaults as seconds: `focusSeconds`, `breakSeconds`, `longBreakSeconds`, `sessionsPerLongBreak`. Launch arguments override them, such as `-focusSeconds 5 -breakSeconds 5`.
 - Reminder settings, per kind (`blink`, `posture`): `<kind>Enabled`, `<kind>Seconds`, `<kind>Size`, `<kind>Position`, `<kind>Sound`. Launch arguments work too, such as `-blinkEnabled NO -postureSeconds 6`. Sounds are only Pop, Tink and Morse.
@@ -48,7 +48,8 @@ GOAL.md is this repo's goal, a ladder of rungs measured against the brief it lis
 
 - Never silence a check, weaken a test, or edit `scripts/score` to raise a number. Fix the code, not the check.
 - Keep timing logic in `EyeBreakCore` with a test for it. The shell keeps no flag that copies the timer's phase.
-- Keep idle cost near zero: no repeating timer while the title shows minutes, and no overlay window alive outside a break. An automatic pause that is off holds no timer and no listener.
+- Keep idle cost near zero: no repeating timer while the title shows minutes, and no overlay window alive outside a break. An automatic pause that is off holds no timer and no listener. Time away is noticed on a tick that fires anyway; only then does a 5-second poll wait for the return.
+- Core Audio never announces a change of a process's `IsRunning` or `IsRunningInput`. `Microphones` listens to the device's running flag and the process's device list, then reads the flags.
 - Never hide the status item with `isVisible = false`: macOS then forgets its saved menu bar spot. `MenuBarPlace` checks it.
 - Never read `.env`, `.env.*`, `.dev.vars` or any other secrets file.
 - Ask the owner before a force push.

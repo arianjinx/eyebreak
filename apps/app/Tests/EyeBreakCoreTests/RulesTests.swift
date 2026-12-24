@@ -170,6 +170,79 @@ extension Rules {
   }
 }
 
+@Suite struct Holding {
+  @Test func focusCountsDownWhileHeldAndTheDueBreakWaits() {
+    var timer = BreakTimer(settings: quick, now: start)
+    timer.handle(.hold, at: at(40))
+    #expect(timer.remaining(at: at(90)) == 10)
+    timer.handle(.tick, at: at(100))
+    timer.handle(.tick, at: at(4000))
+    #expect(timer.isWaiting(at: at(4000)))
+    #expect(Readout.title(timer, at: at(4000)) == "Due")
+    #expect(Readout.nextRedraw(timer, after: at(4000)) == nil)
+  }
+
+  @Test func theBreakStartsFiveSecondsAfterTheRelease() {
+    var timer = BreakTimer(settings: quick, now: start)
+    timer.handle(.hold, at: at(40))
+    timer.handle(.release, at: at(130))
+    #expect(Readout.nextRedraw(timer, after: at(130)) == at(135))
+    timer.handle(.tick, at: at(134.9))
+    #expect(timer.isWaiting(at: at(134.9)))
+    timer.handle(.tick, at: at(135))
+    #expect(timer.phase == .onBreak(.short, started: at(135), ends: at(145)))
+  }
+
+  @Test func aNewHoldInsideTheGraceStartsTheWaitOver() {
+    var timer = BreakTimer(settings: quick, now: start)
+    timer.handle(.hold, at: at(40))
+    timer.handle(.release, at: at(130))
+    timer.handle(.hold, at: at(134))
+    timer.handle(.tick, at: at(135))
+    #expect(timer.isWaiting(at: at(135)))
+    timer.handle(.release, at: at(140))
+    timer.handle(.release, at: at(143))
+    timer.handle(.tick, at: at(145))
+    #expect(timer.phase == .onBreak(.short, started: at(145), ends: at(155)))
+  }
+
+  @Test func aHoldThatEndsWellBeforeTheBreakDelaysNothing() {
+    var timer = BreakTimer(settings: quick, now: start)
+    timer.handle(.hold, at: at(40))
+    timer.handle(.release, at: at(50))
+    timer.handle(.tick, at: at(100))
+    #expect(timer.phase == .onBreak(.short, started: at(100), ends: at(110)))
+  }
+
+  @Test func typingHoldsOnlyADueBreakAndOnlyForAMinute() {
+    let timer = BreakTimer(settings: quick, now: start)
+    #expect(!timer.waitsForTyping(keyIdle: 0, at: at(99)))
+    #expect(timer.waitsForTyping(keyIdle: 0, breakTime: true, at: at(50)))
+    #expect(timer.waitsForTyping(keyIdle: 1.9, at: at(100)))
+    #expect(!timer.waitsForTyping(keyIdle: 2, at: at(100)))
+    #expect(timer.waitsForTyping(keyIdle: 0, at: at(159)))
+    #expect(!timer.waitsForTyping(keyIdle: 0, at: at(160)))
+  }
+
+  @Test func theHoldOutlivesAPause() {
+    var timer = BreakTimer(settings: quick, now: start)
+    timer.handle(.hold, at: at(40))
+    timer.handle(.pause(.user), at: at(50))
+    timer.handle(.resume(.user), at: at(60))
+    timer.handle(.tick, at: at(110))
+    #expect(timer.isWaiting(at: at(110)))
+  }
+
+  @Test func aBreakTheyAskForStartsAtOnceAndAScheduledOneWaits() {
+    var timer = BreakTimer(settings: quick, now: start)
+    timer.handle(.hold, at: at(10))
+    timer.handle(.scheduledBreak, at: at(20))
+    #expect(timer.isWaiting(at: at(20)))
+    timer.handle(.startBreak, at: at(25))
+    #expect(timer.phase == .onBreak(.short, started: at(25), ends: at(35)))
+  }
+}
+
 @Suite struct FirmBreaks {
   @Test func skipWaitsForItsDelay() {
     var timer = BreakTimer(settings: with(Rules.standard.with { $0.skip = .after(seconds: 5) }), now: start)

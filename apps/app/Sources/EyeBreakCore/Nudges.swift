@@ -71,7 +71,7 @@ public enum NudgePlan {
 }
 
 /// Which reminders are due, measured in focus time, so they wait through pauses and never show on a break.
-/// With `whilePaused`, a pause the person can see (not locked, not asleep) keeps each reminder at its own interval.
+/// With `whilePaused`, a pause the person can see (not locked, not asleep, not away) keeps each reminder at its own interval.
 public struct NudgeClock: Equatable, Sendable {
   private var shownThrough: TimeInterval = 0
   private var pauseStart: Date?
@@ -109,7 +109,7 @@ public struct NudgeClock: Equatable, Sendable {
     return now.addingTimeInterval(max(0, next.offset - elapsed))
   }
 
-  private static let unseen: Set<PauseReason> = [.locked, .asleep]
+  private static let unseen: Set<PauseReason> = [.locked, .asleep, .away]
 
   private mutating func visiblePauseStart(_ timer: BreakTimer, at now: Date) -> Date? {
     guard case .paused(_, _, let reasons) = timer.phase, reasons.isDisjoint(with: Self.unseen) else {

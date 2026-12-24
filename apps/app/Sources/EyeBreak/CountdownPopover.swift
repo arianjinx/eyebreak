@@ -46,6 +46,7 @@ final class CountdownPopover: NSObject {
     detail.stringValue = "\(Readout.name(kind)) break · \(Readout.length(seconds: timer.settings.seconds(of: kind)))"
     var onBreak = false
     switch timer.phase {
+    case .focus where timer.isWaiting(at: now): status.stringValue = StatusMenu.waitingLine(timer, talkingTo: host.talkingTo)
     case .focus: status.stringValue = "Break starts in"
     case .onBreak: status.stringValue = "Break ends in"; onBreak = true
     case .paused: status.stringValue = "Paused"

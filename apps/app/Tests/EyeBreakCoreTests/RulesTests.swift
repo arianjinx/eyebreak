@@ -135,10 +135,29 @@ extension Rules {
     #expect(timer.sessionsDone == 0)
   }
 
+  @Test func awayAsLongAsALongBreakStartsTheCountOver() {
+    var timer = BreakTimer(settings: quick, now: start)
+    _ = runCycle(&timer, from: 0)
+    timer.handle(.pause(.locked), at: at(150))
+    timer.handle(.returned(awaySeconds: 8 * 3600), at: at(150 + 8 * 3600))
+    timer.handle(.resume(.locked), at: at(150 + 8 * 3600))
+    #expect(timer.upcomingBreak == .short)
+    #expect(timer.sessionsDone == 0)
+    #expect(timer.remaining(at: at(150 + 8 * 3600)) == 100)
+  }
+
+  @Test func awayShorterThanALongBreakCountsAsOneShortBreak() {
+    var timer = BreakTimer(settings: quick, now: start)
+    _ = runCycle(&timer, from: 0)
+    timer.handle(.returned(awaySeconds: 49), at: at(200))
+    #expect(timer.sessionsDone == 2)
+    #expect(timer.upcomingBreak == .long)
+  }
+
   @Test func aPausedTimerKeepsItsReasonsAndGetsAFullSession() {
     var timer = BreakTimer(settings: quick, now: start)
     timer.handle(.pause(.user), at: at(70))
-    timer.handle(.returned(awaySeconds: 600), at: at(700))
+    timer.handle(.returned(awaySeconds: 40), at: at(700))
     #expect(timer.phase == .paused(remaining: 100, elapsed: 0, reasons: [.user]))
     #expect(timer.sessionsDone == 1)
   }

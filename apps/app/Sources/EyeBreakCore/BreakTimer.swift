@@ -293,14 +293,20 @@ public struct BreakTimer: Equatable, Sendable {
     guard countsAsBreak(away) else { return }
     switch phase {
     case .focus:
-      endSession()
+      endSession(away: away)
       phase = .focus(due: now.addingTimeInterval(TimeInterval(settings.focusSeconds)), elapsedBefore: 0, since: now)
     case .paused(_, _, let reasons):
-      endSession()
+      endSession(away: away)
       phase = .paused(remaining: TimeInterval(settings.focusSeconds), elapsed: 0, reasons: reasons)
     case .onBreak:
       break
     }
+  }
+
+  /// Counts time away as the break it was long enough to be: a long one starts the count over.
+  private mutating func endSession(away: TimeInterval) {
+    endSession()
+    if away >= TimeInterval(settings.longBreakSeconds) { sessionsDone = 0 }
   }
 
   private func countsAsBreak(_ away: TimeInterval) -> Bool {

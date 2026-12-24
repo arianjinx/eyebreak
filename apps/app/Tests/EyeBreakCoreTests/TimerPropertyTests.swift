@@ -212,7 +212,9 @@ struct Walk {
 
   mutating func checkSessionCount(_ before: BreakTimer, leftBreak: Bool, returnedCounted: Bool, onBreak: Bool) {
     if leftBreak, case .onBreak(let kind, _, _) = before.phase { take(kind) }
-    if returnedCounted { take(upcoming(before)) }
+    if returnedCounted, case .returned(let away)? = trace.last?.1 {
+      take(away >= TimeInterval(before.settings.longBreakSeconds) ? .long : upcoming(before))
+    }
     expect(timer.sessionsDone < timer.settings.sessionsPerLongBreak, "sessionsDone stays below sessionsPerLongBreak")
     if !onBreak {
       expect(timer.upcomingBreak == upcoming(timer), "every sessionsPerLongBreak-th break taken is long")

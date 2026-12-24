@@ -73,6 +73,9 @@ Fresh(s) == [s EXCEPT !.phase = "focus", !.kind = "short", !.rem = s.focus, !.el
 EndSession(s) ==
   [s EXCEPT !.done = IF Upcoming(s) = "long" THEN 0 ELSE Min(s.done + 1, s.spl - 1), !.psess = 0, !.age = 0]
 
+EndAway(s, away) ==
+  LET s1 == EndSession(s) IN IF away >= LongLen THEN [s1 EXCEPT !.done = 0] ELSE s1
+
 BeginBreak(s, k) ==
   [s EXCEPT !.dl = NoDeadlines, !.age = 0, !.phase = "onBreak", !.kind = k,
             !.rem = Seconds(k), !.elapsed = 0, !.reasons = {}]
@@ -136,8 +139,8 @@ Handle(s, e) ==
     [] e.name = "resume" -> Resume(s, e.r)
     [] e.name = "returned" ->
          IF ~CountsAsBreak(s, e.n) THEN s
-         ELSE CASE s.phase = "focus" -> Fresh(EndSession(s))
-                [] s.phase = "paused" -> [EndSession(s) EXCEPT !.rem = s.focus, !.elapsed = 0]
+         ELSE CASE s.phase = "focus" -> Fresh(EndAway(s, e.n))
+                [] s.phase = "paused" -> [EndAway(s, e.n) EXCEPT !.rem = s.focus, !.elapsed = 0]
                 [] OTHER -> s
     [] e.name = "updateSettings" -> Apply(s, e.u)
 

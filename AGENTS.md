@@ -32,7 +32,7 @@ Kind: desktop app in native Swift, a SwiftPM macOS menu-bar app in `apps/app` of
 ## Landing
 
 - Work lands on `main`; there is no pull request. A push deploys nothing.
-- End every slice with `git pull --rebase && scripts/verify.sh && git push`. Keep slices small and leave nothing unpushed.
+- End every slice with `git pull --rebase && git push` (the pre-push hook runs the gate). Keep slices small and leave nothing unpushed.
 
 ## Deploys
 

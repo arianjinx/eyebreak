@@ -1,86 +1,97 @@
 #!/usr/bin/env bash
+# Builds dist/<App>.app, an Apple silicon binary. With --install, copies it to /Applications and starts it.
+# The same script ships in each of the maker's menu bar apps. Everything that differs lives in apps/app:
+#
+#   Info.plist                  every key but the two versions, which come from package.json
+#   assets/Localizations/       optional: its .lproj folders go into Resources
+#   assets/<App>.entitlements   optional: signed into the app, and each key is checked on the signature
+#   bundle.local.sh             optional: the app's own build steps
+#
+# bundle.local.sh runs from the repository root as `bash apps/app/bundle.local.sh <app> <bin dir>`, once
+# the binary, the resources and Info.plist are in the app and before it is signed. If it fails, so does
+# the build. It sits in apps/app because scripts/release.sh looks there for changes worth a release.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-app=dist/EyeBreak.app
-version=$(bun -e 'console.log(require("./package.json").version ?? "0.1.0")' 2>/dev/null || echo 0.1.0)
+die() { echo "bundle: $*" >&2; exit 1; }
+plist() { /usr/libexec/PlistBuddy -c "$2" "$1"; }
 
-swift build --package-path apps/app -c release --arch arm64 --product EyeBreak
-bin_dir=$(swift build --package-path apps/app -c release --arch arm64 --show-bin-path)
+info=apps/app/Info.plist
+[ -f "$info" ] || die "no $info"
+name=$(plist "$info" "Print :CFBundleName")
+bundle_id=$(plist "$info" "Print :CFBundleIdentifier")
+version=$(jq -er .version package.json) || die "no version in package.json"
+app="dist/$name.app"
+install=no
+[ "${1:-}" != --install ] || install=yes
 
-rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp apps/app/assets/Assets.car "$app/Contents/Resources/Assets.car"
-cp apps/app/assets/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
-cp "$bin_dir/EyeBreak" "$app/Contents/MacOS/EyeBreak"
-strip -x "$app/Contents/MacOS/EyeBreak"
-cp apps/app/assets/EyeBreak.sdef "$app/Contents/Resources/EyeBreak.sdef"
-
-# Shortcuts actions and the Focus filter: macOS finds them through Metadata.appintents, which
-# Xcode makes from the compiler's constant values. SwiftPM does not, so this does it by hand.
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
-sdk=$(xcrun --show-sdk-path)
-echo '["AppIntent","SetFocusFilterIntent"]' >"$work/protocols.json"
-intents="$PWD/apps/app/Sources/EyeBreak/Intents.swift"
-xcrun swift-frontend -frontend -typecheck -primary-file "$intents" $(ls "$PWD"/apps/app/Sources/EyeBreak/*.swift | grep -v "/Intents.swift$") \
-  -I "$bin_dir" -module-name EyeBreak -target arm64-apple-macos14 -sdk "$sdk" -swift-version 6 -default-isolation MainActor \
-  -emit-const-values-path "$work/Intents.swiftconstvalues" -const-gather-protocols-file "$work/protocols.json"
-echo "$intents" >"$work/sources.list"
-echo "$work/Intents.swiftconstvalues" >"$work/values.list"
-xcrun appintentsmetadataprocessor --output "$app/Contents/Resources" \
-  --toolchain-dir "$(dirname "$(dirname "$(dirname "$(xcrun --find swift)")")")" --module-name EyeBreak --sdk-root "$sdk" \
-  --xcode-version "$(xcodebuild -version | awk '/Build version/ { print $3 }')" --platform-family macOS --deployment-target 14.0 \
-  --target-triple arm64-apple-macos14 --source-file-list "$work/sources.list" --swift-const-vals-list "$work/values.list" \
-  --binary-file "$app/Contents/MacOS/EyeBreak" >/dev/null 2>&1
-[ -f "$app/Contents/Resources/Metadata.appintents/extract.actionsdata" ] || { echo "bundle: no App Intents metadata" >&2; exit 1; }
-
-cat > "$app/Contents/Info.plist" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleName</key><string>EyeBreak</string>
-  <key>CFBundleDisplayName</key><string>EyeBreak</string>
-  <key>CFBundleIdentifier</key><string>me.arianpradana.eyebreak</string>
-  <key>CFBundleIconFile</key><string>AppIcon</string>
-  <key>CFBundleIconName</key><string>AppIcon</string>
-  <key>CFBundleExecutable</key><string>EyeBreak</string>
-  <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>$version</string>
-  <key>CFBundleVersion</key><string>$version</string>
-  <key>LSMinimumSystemVersion</key><string>14.0</string>
-  <key>LSUIElement</key><true/>
-  <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
-  <key>NSHumanReadableCopyright</key><string>© 2026 Arian Pradana · arianpradana.me</string>
-  <key>NSHighResolutionCapable</key><true/>
-  <key>NSAppleScriptEnabled</key><true/>
-  <key>OSAScriptingDefinition</key><string>EyeBreak.sdef</string>
-  <key>NSCalendarsFullAccessUsageDescription</key><string>EyeBreak pauses during events in the calendars you pick.</string>
-</dict>
-</plist>
-PLIST
-
-# The hardened runtime stops another process from loading its code into EyeBreak and reading the
-# calendars through EyeBreak's permission. Under it, calendar access needs the entitlement.
-# A stable identity keeps privacy grants, such as Accessibility or Location, across rebuilds; an ad hoc
-# signature changes the code identity on every build. Developer ID comes first, as the release builds use it.
+# macOS ties each privacy grant, such as Accessibility, to the identity that signed the app. Developer ID
+# comes first, as the release builds use it, so a grant holds across rebuilds and releases.
 ids=$(security find-identity -v -p codesigning 2>/dev/null || true)
 identity=$(awk '/Developer ID Application/ { print $2; exit }' <<<"$ids")
 [ -n "$identity" ] || identity=$(awk '/Apple Development/ { print $2; exit }' <<<"$ids")
-codesign --force --options runtime --entitlements apps/app/assets/EyeBreak.entitlements --timestamp=none --sign "${identity:--}" "$app"
-codesign --verify --strict "$app"
-signature=$(codesign --display --verbose "$app" 2>&1)
-grep -q '^CodeDirectory .*flags=.*runtime' <<<"$signature" \
-  || { echo "bundle: $app is not signed with the hardened runtime" >&2; exit 1; }
-entitlements=$(codesign --display --entitlements - --xml "$app" 2>/dev/null)
-grep -q 'com.apple.security.personal-information.calendars' <<<"$entitlements" \
-  || { echo "bundle: $app lacks the calendars entitlement, so Pause during calendar events would fail" >&2; exit 1; }
-echo "built $app"
+signed_with=$(awk -v id="$identity" '$2 == id { sub(/^[^"]*"/, ""); sub(/".*/, ""); print; exit }' <<<"$ids")
 
-if [ "${1:-}" = "--install" ]; then
-  pkill -f '/Applications/EyeBreak.app/Contents/MacOS/EyeBreak' || true
-  rm -rf /Applications/EyeBreak.app
-  ditto "$app" /Applications/EyeBreak.app
-  open /Applications/EyeBreak.app
+# macOS records an ad hoc signed menu bar app by the path of its binary, not its bundle id. A record like
+# that, left by an ad hoc copy that was later deleted, keeps "Allow in the Menu Bar" from reaching the
+# installed app, so an ad hoc build gets its own bundle id and is never installed.
+if [ -z "$identity" ]; then
+  [ "$install" = no ] || die "no Developer ID or Apple Development identity, so the build would be ad hoc; not installing it. Run scripts/bundle.sh and open $app instead"
+  bundle_id=$bundle_id.adhoc
+  signed_with="ad hoc"
+  echo "bundle: WARNING: no signing identity, so this build is ad hoc. macOS drops its privacy grants on every rebuild" >&2
+fi
+
+build=(swift build --package-path apps/app -c release --arch arm64 --product "$name" -Xswiftc -Osize)
+"${build[@]}" >&2
+bin_dir=$("${build[@]}" --show-bin-path)
+bin="$bin_dir/$name"
+[ "$(lipo -archs "$bin")" = arm64 ] || die "$bin is not arm64 only"
+[ -f apps/app/assets/Assets.car ] && [ -f apps/app/assets/AppIcon.icns ] || scripts/icon.sh >&2
+
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp apps/app/assets/Assets.car apps/app/assets/AppIcon.icns "$app/Contents/Resources/"
+[ ! -d apps/app/assets/Localizations ] || cp -R apps/app/assets/Localizations/*.lproj "$app/Contents/Resources/"
+cp "$bin" "$app/Contents/MacOS/$name"
+# Crash logs symbolicate against the dSYM, so the shipped binary can drop every symbol it does not export.
+dsymutil "$bin" -o "apps/app/.build/$name.dSYM" 2>/dev/null || die "dsymutil wrote no dSYM for $bin"
+strip -S -x -T "$app/Contents/MacOS/$name"
+
+cp "$info" "$app/Contents/Info.plist"
+plist "$app/Contents/Info.plist" "Set :CFBundleIdentifier $bundle_id"
+plist "$app/Contents/Info.plist" "Add :CFBundleShortVersionString string $version"
+plist "$app/Contents/Info.plist" "Add :CFBundleVersion string $version"
+
+[ ! -f apps/app/bundle.local.sh ] || bash apps/app/bundle.local.sh "$app" "$bin_dir"
+
+# The hardened runtime stops another process from loading code into the app, such as through DYLD_INSERT_LIBRARIES.
+sign=(codesign --force --options runtime --timestamp=none --sign "${identity:--}")
+entitlements="apps/app/assets/$name.entitlements"
+[ ! -f "$entitlements" ] || sign+=(--entitlements "$entitlements")
+"${sign[@]}" "$app"
+codesign --verify --strict "$app"
+grep -q '^CodeDirectory .*flags=.*runtime' <<<"$(codesign --display --verbose "$app" 2>&1)" \
+  || die "$app is not signed with the hardened runtime"
+granted=$(codesign --display --entitlements - --xml "$app" 2>/dev/null || true)
+[[ $granted != *get-task-allow* ]] || die "$app carries get-task-allow, which lets any debugger attach"
+if [ -f "$entitlements" ]; then
+  for key in $(grep -o '<key>[^<]*' "$entitlements" | sed 's/<key>//'); do
+    [[ $granted == *"$key"* ]] || die "$app lacks the $key entitlement"
+  done
+fi
+echo "built $app (signed with $signed_with)"
+
+if [ "$install" = yes ]; then
+  pkill -x "$name" || true
+  pkill -f "^/Applications/$name.app/Contents/MacOS/" || true
+  # open brings a copy that is still quitting to the front instead of starting the new one.
+  for _ in $(seq 50); do
+    pgrep -x "$name" >/dev/null || break
+    sleep 0.1
+  done
+  rm -rf "/Applications/$name.app"
+  ditto "$app" "/Applications/$name.app"
+  open "/Applications/$name.app"
+  echo "installed /Applications/$name.app"
 fi

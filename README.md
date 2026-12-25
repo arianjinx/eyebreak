@@ -66,7 +66,7 @@ bash .agents/setup
 bun run install:app
 ```
 
-`bun run install:app` builds `dist/EyeBreak.app`, copies it to Applications and opens it. To try short breaks from source, run `bun run start -- -focusSeconds 5 -breakSeconds 5`. `scripts/release.sh` builds the DMG for a release. [AGENTS.md](AGENTS.md) lists every command and how the code is laid out, and [GOAL.md](GOAL.md) holds the goals the project measures itself against.
+`bun run install:app` builds `dist/EyeBreak.app`, copies it to Applications and opens it. It needs a Developer ID or Apple Development certificate. Without one, run `scripts/bundle.sh` and open the app in `dist/`. To try short breaks from source, run `bun run start -- -focusSeconds 5 -breakSeconds 5`. `scripts/release.sh` builds the DMG for a release. [AGENTS.md](AGENTS.md) lists every command and how the code is laid out, and [GOAL.md](GOAL.md) holds the goals the project measures itself against.
 
 ## Contributing
 

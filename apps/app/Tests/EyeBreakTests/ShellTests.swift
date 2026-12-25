@@ -98,8 +98,8 @@ func suite() -> UserDefaults {
   @Test func theItemIsSavedUnderTheAppID() {
     let status = StatusMenu(host: FakeHost())
     #expect(status.item.autosaveName == Signature.appID)
-    let bundle = try? String(contentsOf: sourceRoot.appendingPathComponent("../../scripts/bundle.sh"), encoding: .utf8)
-    #expect(bundle?.contains("<string>me.arianpradana.eyebreak</string>") == true)
+    let info = try? String(contentsOf: sourceRoot.appendingPathComponent("Info.plist"), encoding: .utf8)
+    #expect(info?.contains("<string>me.arianpradana.eyebreak</string>") == true)
   }
 
   @Test func thePopoverKeepsTheItemVisible() {

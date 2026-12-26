@@ -8,8 +8,8 @@ let utc: Calendar = {
   return calendar
 }()
 
-func with(_ rules: Rules, warning: Int = 0) -> Settings {
-  Settings(focusSeconds: 100, shortBreakSeconds: 10, longBreakSeconds: 50, sessionsPerLongBreak: 3, warningSeconds: warning, rules: rules)
+func with(_ rules: Rules) -> Settings {
+  Settings(focusSeconds: 100, shortBreakSeconds: 10, longBreakSeconds: 50, sessionsPerLongBreak: 3, rules: rules)
 }
 
 extension Rules {
@@ -282,22 +282,6 @@ extension Rules {
     let lateEvening = noon.addingTimeInterval(11 * 3600 + 59 * 60)
     #expect(!timer.canPostpone(at: lateEvening))
     #expect(timer.canPostpone(at: noon.addingTimeInterval(12 * 3600)))
-  }
-}
-
-@Suite struct Warning {
-  @Test func theWarningCoversOnlyItsLastSeconds() {
-    let timer = BreakTimer(settings: with(.standard, warning: 10), now: start)
-    #expect(timer.warning(at: at(89)) == nil)
-    #expect(timer.warning(at: at(90)) == 10)
-    #expect(timer.warning(at: at(99.5)) == 0.5)
-    #expect(BreakTimer(settings: quick, now: start).warning(at: at(95)) == nil)
-  }
-
-  @Test func aPausedTimerShowsNoWarning() {
-    var timer = BreakTimer(settings: with(.standard, warning: 10), now: start)
-    timer.handle(.pause(.user), at: at(95))
-    #expect(timer.warning(at: at(95)) == nil)
   }
 }
 

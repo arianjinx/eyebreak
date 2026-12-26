@@ -36,8 +36,6 @@ public struct Settings: Equatable, Sendable {
   public var shortBreakSeconds: Int
   public var longBreakSeconds: Int
   public var sessionsPerLongBreak: Int
-  /// Seconds of warning before a break, at most 60. 0 is off.
-  public var warningSeconds: Int
   public var rules: Rules
 
   /// The 20-20-20 rule: 20 minutes of focus, a 20-second break, and a 5-minute break after every third session.
@@ -45,15 +43,13 @@ public struct Settings: Equatable, Sendable {
 
   public init(
     focusSeconds: Int, shortBreakSeconds: Int, longBreakSeconds: Int, sessionsPerLongBreak: Int,
-    warningSeconds: Int = 0, rules: Rules = .standard
+    rules: Rules = .standard
   ) {
     precondition(focusSeconds > 0 && shortBreakSeconds > 0 && longBreakSeconds > 0 && sessionsPerLongBreak > 0)
-    precondition((0...60).contains(warningSeconds))
     self.focusSeconds = focusSeconds
     self.shortBreakSeconds = shortBreakSeconds
     self.longBreakSeconds = longBreakSeconds
     self.sessionsPerLongBreak = sessionsPerLongBreak
-    self.warningSeconds = warningSeconds
     self.rules = rules
   }
 
@@ -199,13 +195,6 @@ public struct BreakTimer: Equatable, Sendable {
   public func waitsForTyping(keyIdle: TimeInterval, breakTime: Bool = false, at now: Date) -> Bool {
     guard case .focus(let due, _, _) = phase, breakTime || now >= due else { return false }
     return keyIdle < 2 && now.timeIntervalSince(due) < Self.typingLimit
-  }
-
-  /// Seconds left of the warning before a break, or nil outside it.
-  public func warning(at now: Date) -> TimeInterval? {
-    guard settings.warningSeconds > 0, case .focus = phase else { return nil }
-    let left = remaining(at: now)
-    return left > 0 && left <= TimeInterval(settings.warningSeconds) ? left : nil
   }
 
   /// When Skip works in the running break: now or later, or nil when it never does or no break runs.

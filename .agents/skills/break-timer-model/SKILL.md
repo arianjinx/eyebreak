@@ -69,7 +69,7 @@ Run `git diff $(git log -1 --format=%h -- .agents/skills/break-timer-model/SKILL
 - One TLA+ time unit is one second step. Focus is 1 or 2 units, a short break 1, a long break 2, a cooldown 0 or 1 (2 in `Live.cfg`), `pauseFor` 2, `postpone` 1, time away 1 or 2, the grace period after a hold 1. `sessionsPerLongBreak` is 1 or 2. Postpone limits are nil or 1. A step that would push remaining focus past 3 or a postpone count past 2 is not explored.
 - The rules (`skip`, `awayCountsAsBreak`, `cooldownSeconds`, both postpone limits) are picked at start and stay fixed. `updateSettings` changes only `focusSeconds` and `sessionsPerLongBreak`. The property tests change everything, but `sessionsPerLongBreak` only goes up there because of the known finding.
 - Reasons are reduced by symmetry: `asleep`, `away` and `offHours` take exactly the branches of `locked`. The seven automatic reasons take the branches of `meeting` and `video`. `pause(.cooldown)` is never sent, because the app never sends it.
-- Ticks come on time in the model: remaining focus stops at 0. Late ticks, fractional seconds, day changes from the real calendar, and `warningSeconds` are covered only by the property tests. `waitsForTyping` and `Absence` have unit tests only.
+- Ticks come on time in the model: remaining focus stops at 0. Late ticks, fractional seconds, and day changes from the real calendar are covered only by the property tests. `waitsForTyping` and `Absence` have unit tests only.
 - The AppKit shell in `apps/app/Sources/EyeBreak` is not covered: what it sends, and when it schedules ticks.
 - The liveness check assumes ticks and time keep coming (weak fairness on `Tick` and `Advance`), and that nothing else happens once the pause holds only timed reasons (`quiet`).
 

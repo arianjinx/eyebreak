@@ -21,8 +21,6 @@ final class CountdownPopover: NSObject {
     popover.contentViewController = makeController()
   }
 
-  var buttons: [NSButton] { [startNow, postpone, pause, skip] }
-
   func toggle(from view: NSView) {
     if popover.isShown { return close() }
     refresh()

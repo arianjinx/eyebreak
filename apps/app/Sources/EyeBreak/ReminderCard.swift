@@ -153,9 +153,6 @@ final class ReminderCards {
 
   private var live: [ReminderKind: Live] = [:]
 
-  /// The windows up now, for tests.
-  var panels: [NSPanel] { live.values.flatMap { $0.panels.map(\.0) } }
-
   /// The screens a card shows on: the one that holds the mouse, or every screen.
   static func screens(allScreens: Bool) -> [NSScreen] {
     if allScreens { return NSScreen.screens }

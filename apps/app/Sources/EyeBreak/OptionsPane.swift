@@ -46,11 +46,10 @@ enum Access {
 
 /// Where a token field's suggestions come from.
 enum TokenChoices {
-  case none, microphones, calendars
+  case microphones, calendars
 
   var all: [String] {
     switch self {
-    case .none: []
     case .microphones: Microphones.devices().map(\.name)
     case .calendars:
       EKEventStore.authorizationStatus(for: .event) == .fullAccess ? EKEventStore().calendars(for: .event).map(\.title) : []
@@ -96,7 +95,6 @@ indirect enum OptionRow {
 enum OptionTabs {
   static let general: [OptionRow] = [
     .section("Before a break"),
-    .number("Warn", unit: "seconds", \.warningSeconds, 0...60),
     .clockTimes("Also break at", \.breakTimes),
     .toggle("Time away from the Mac counts as a break", \.awayCountsAsBreak, detail: "When you are away at least as long as the next break. After 3 minutes with no input, the timer waits for you."),
     .section("Menu bar"),

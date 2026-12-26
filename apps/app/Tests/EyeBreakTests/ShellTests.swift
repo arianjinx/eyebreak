@@ -130,7 +130,6 @@ let sourceRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().del
     defer { defaults.removePersistentDomain(forName: name) }
     var options = Options()
     options.pauseForMeetings = true
-    options.warningSeconds = 15
     OptionsStore.save(options, to: defaults)
     SettingsStore.save(Settings(focusSeconds: 600, shortBreakSeconds: 30, longBreakSeconds: 600, sessionsPerLongBreak: 5), to: defaults)
     ReminderStore.save(ReminderConfig(enabled: false, everySeconds: 60, size: .large, position: .topLeft, sound: .tink), for: .blink, to: defaults)
@@ -166,7 +165,6 @@ let sourceRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().del
   @Test func everyFieldRoundTrips() {
     let defaults = suite()
     var options = Options()
-    options.warningSeconds = 15
     options.skip = .after
     options.pauseApps = ["com.example.keynote", "com.example.zoom"]
     options.breakTimes = [12 * 60 + 30]
@@ -179,11 +177,11 @@ let sourceRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().del
 
   @Test func outOfRangeNumbersClampAndUnknownChoicesKeepTheDefault() {
     let defaults = suite()
-    defaults.set(500, forKey: "warningSeconds")
+    defaults.set(500, forKey: "skipAfterSeconds")
     defaults.set("sideways", forKey: "escapeAction")
     defaults.set("com.a, com.b,,", forKey: "pauseApps")
     let options = OptionsStore.load(defaults)
-    #expect(options.warningSeconds == 60)
+    #expect(options.skipAfterSeconds == 300)
     #expect(options.escapeAction == .skip)
     #expect(options.pauseApps == ["com.a", "com.b"])
   }

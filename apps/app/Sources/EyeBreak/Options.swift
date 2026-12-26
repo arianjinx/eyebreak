@@ -34,7 +34,6 @@ enum BreakSound: String, CaseIterable {
 
 /// Every shell setting beside the four timer lengths, flat so each one is a UserDefaults key and a launch argument.
 struct Options: Equatable {
-  var warningSeconds = 0
   var skip = SkipChoice.anytime
   var skipAfterSeconds = 10
   var postponesPerSession = 0
@@ -106,7 +105,6 @@ struct Options: Equatable {
   /// The timer settings with these options folded in.
   func applied(to settings: Settings) -> Settings {
     var settings = settings
-    settings.warningSeconds = min(max(warningSeconds, 0), 60)
     settings.rules = rules
     return settings
   }
@@ -127,7 +125,6 @@ enum OptionField {
 /// Options in UserDefaults. Launch arguments such as `-pauseForMeetings YES` win through the argument domain.
 enum OptionsStore {
   static let fields: [(key: String, field: OptionField)] = [
-    ("warningSeconds", .int(\.warningSeconds, 0...60)),
     ("skipRule", .skip(\.skip)),
     ("skipAfterSeconds", .int(\.skipAfterSeconds, 1...300)),
     ("postponesPerSession", .int(\.postponesPerSession, 0...20)),

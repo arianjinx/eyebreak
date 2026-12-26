@@ -37,7 +37,7 @@ struct SplitMix {
   mutating func settings(sessionsAtLeast least: Int = 1) -> Settings {
     Settings(
       focusSeconds: within(1...200), shortBreakSeconds: within(1...30), longBreakSeconds: within(1...90),
-      sessionsPerLongBreak: within(least...max(4, least)), warningSeconds: within(0...10), rules: rules())
+      sessionsPerLongBreak: within(least...max(4, least)), rules: rules())
   }
 
   mutating func gap() -> TimeInterval {

@@ -41,10 +41,6 @@ final class OverlayWindow: NSWindow {
     var imagePath = ""
   }
 
-  func show(kind: BreakKind, remaining: TimeInterval, escapePending: Bool) {
-    show(Face(kind: kind, remaining: remaining, escapePending: escapePending))
-  }
-
   func show(_ face: Face) {
     kindLabel.stringValue = "\(Readout.name(face.kind)) break"
     clockLabel.stringValue = Readout.clock(face.remaining)

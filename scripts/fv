@@ -4,6 +4,9 @@ cd "$(dirname "$0")/.."
 
 # Model-checks spec/BreakTimer.tla with TLC: the safety run and the liveness run.
 # FV_SPEC_DIR points it at a copy of spec/, for trying a broken variant without touching the real one.
+# A pass is kept under the git common dir, so every worktree shares it, and TLC runs again only when an input
+# changes: a file in the spec folder, this script, the pinned jar or Java. A failure is never kept.
+# FV_FORCE=1 runs TLC anyway.
 jar=${TLA2TOOLS_JAR:-$HOME/.cache/tlaplus/v1.7.4/tla2tools.jar}
 spec=${FV_SPEC_DIR:-spec}
 
@@ -19,9 +22,21 @@ fi
 # The gate runs this jar, so it must be the release build and not whatever sits at that path.
 # The sha256 of v1.7.4's tla2tools.jar from the GitHub release.
 jar_sum=936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
-if [ "$(if command -v sha256sum >/dev/null; then sha256sum "$jar"; else shasum -a 256 "$jar"; fi | cut -d' ' -f1)" != "$jar_sum" ]; then
+sha256() { if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+if [ "$(sha256 "$jar" | cut -d' ' -f1)" != "$jar_sum" ]; then
   echo "fv: $jar is not the v1.7.4 tla2tools.jar (sha256 differs). Download it again from the release page." >&2
   exit 2
+fi
+
+# TLC reads the .tla and .cfg files of the spec folder and nothing else in the repository.
+key() {
+  { sha256 scripts/fv; (cd "$spec" && sha256 ./*.tla ./*.cfg); echo "$jar_sum"; java -version 2>&1; } | sha256 | cut -d' ' -f1
+}
+before=$(key)
+pass=$(git rev-parse --path-format=absolute --git-common-dir)/gate/fv-$before
+if [ "${FV_FORCE:-}" != 1 ] && [ -f "$pass" ]; then
+  echo "fv: green, from the pass of $(cat "$pass") on these exact inputs"
+  exit 0
 fi
 
 work=$(mktemp -d)
@@ -52,5 +67,10 @@ done
 if [ "$failed" = 1 ]; then
   echo "fv: RED" >&2
   exit 1
+fi
+# A file edited while TLC ran is not the file it checked, so that pass is not kept.
+if [ "$(key)" = "$before" ]; then
+  mkdir -p "$(dirname "$pass")"
+  date -u +%Y-%m-%dT%H:%M:%SZ >"$pass"
 fi
 echo "fv: green"
